@@ -60,9 +60,6 @@ $endif$
 $if(thanks)$
   thanks: [$thanks$],
 $endif$
-$if(mainfont)$
-  font: ("$mainfont$",),
-$endif$
 $if(fontsize)$
   fontsize: $fontsize$,
 $endif$
@@ -113,7 +110,14 @@ $endif$
   color
 }
 
-#set text(font: ("Noto Serif", "Noto Serif CJK SC", "Georgia", "Liberation Serif", "DejaVu Serif"), size: 11pt, top-edge: 0.8em, bottom-edge: -0.2em, fill: rgb("#222222"))
+#set text(
+  font: ($if(mainfont)$academic-plain-text([$mainfont$], "mainfont"), $endif$"Libertinus Serif", "New Computer Modern"),
+  fallback: true,
+  size: 11pt,
+  top-edge: 0.8em,
+  bottom-edge: -0.2em,
+  fill: rgb("#222222"),
+)
 #set par(leading: 0.5em, spacing: 1.0em, justify: false)
 #show heading: set block(above: 1.25em, below: 0.55em)
 #show heading.where(level: 1): set text(size: 16pt, weight: "bold")

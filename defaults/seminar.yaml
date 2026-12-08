@@ -2,6 +2,7 @@ to: typst
 pdf-engine: typst
 template: ${.}/../templates/seminar.typst
 filters:
+  - ${.}/../filters/optional-citation-files.lua
   - type: citeproc
   - ${.}/../filters/table-widths.lua
   - ${.}/../filters/list-placement.lua

@@ -18,8 +18,13 @@ pandoc --data-dir="/path/to/pandoc-seminar" --defaults=seminar paper.md -o paper
 ```
 
 The defaults load citeproc and the Lua filters for table widths and list
-placement. Declare a bibliography in YAML or pass `--bibliography=references.bib`
-if your paper uses citations.
+placement. A plain Markdown file is enough. If you have citation data, use inline
+`references`, declare a bibliography in YAML, or pass
+`--bibliography=references.bib`. If a local bibliography or CSL file is missing,
+Seminar warns and continues. Unresolved citations appear with a question mark.
+
+Seminar defaults to Libertinus Serif and New Computer Modern, both included
+with the Typst CLI. Set `mainfont` in YAML to prefer another installed font.
 
 To use the layout on its own:
 
