@@ -39,8 +39,9 @@ $for(header-includes)$
 $header-includes$
 
 $endfor$
+#let academic-margin = 25.4mm
 #show: doc => conf(
-  margin: (x: 25.4mm, y: 25.4mm),
+  margin: (x: academic-margin, y: academic-margin),
   paper: "a4",
 $if(keywords)$
   keywords: ($for(keywords)$$keywords$$sep$,$endfor$),
@@ -129,6 +130,25 @@ $endif$
 #show quote.where(block: true): it => block(width: 100%, stroke: (left: 3pt + academic-theme), inset: (left: 12pt), it.body)
 
 #show figure.where(kind: table): set block(breakable: true)
+
+// Compare the table under the same typography at both A4 content widths.
+#let academic-landscape-table(body) = context {
+  let short-edge = 210mm - 2 * academic-margin
+  let long-edge = 297mm - 2 * academic-margin
+  let portrait = measure(body, width: short-edge)
+  if portrait.height < 0.6 * long-edge {
+    body
+  } else {
+    let landscape = measure(body, width: long-edge)
+    let portrait-pages = calc.ceil(portrait.height / long-edge)
+    let landscape-pages = calc.ceil(landscape.height / short-edge)
+    if landscape.height <= 0.75 * portrait.height and landscape-pages <= portrait-pages {
+      page(flipped: true, columns: 1, body)
+    } else {
+      body
+    }
+  }
+}
 
 $for(include-before)$
 $include-before$

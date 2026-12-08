@@ -157,6 +157,22 @@ For simple tables without Pandoc-specified column widths, the Lua filter estimat
 
 Tested with Pandoc 3.9 and Typst CLI 0.15.1. All four shared-cover sample pages, five separate-cover pages, and all three synthetic long-table pages were visually inspected. The layout uses A4 with 25.4 mm on all sides. Body text is 11 pt; fixed text edges of 0.8em and -0.2em plus 0.5em leading yield a nominal 1.5em (16.5 pt) baseline interval for ordinary body lines. In the sample PDF, matching glyphs on two adjacent lines measured 16.5 pt apart. Mixed sizes, equations, inline objects and font fallbacks can increase the interval. Paragraph spacing is 1em; heading block spacing is 1.25em above and 0.55em below. This follows [Typst's leading and text-edge model](https://typst.app/docs/reference/model/par/#parameters-leading), not a claim that `leading: 1.5em` means 1.5 line spacing. The template derives from Pandoc 3.9's default and may need review after upgrades.
 
+### Landscape pages for wide tables
+
+Add `table-landscape: auto` to the document's YAML frontmatter and render with
+`--defaults=seminar`. Seminar considers long, simple top-level tables with at
+least four columns. It measures each eligible table at the portrait and
+landscape A4 widths using the document's typography. A table gets dedicated
+landscape pages only if its portrait layout uses at least 60% of the usable
+page height, the wider layout cuts its measured height by at least 25%, and
+the estimated number of pages occupied by the table does not increase.
+
+The table can continue across landscape pages with repeated headers. The
+document returns to portrait afterwards. Starting a table on a dedicated
+page can still increase the document's total page count. Omit the option or
+set `table-landscape: false` to use portrait throughout.
+
+
 ## Optional lists and cross-references
 
 Put either or both Boolean switches in the document's YAML preamble (omitting them leaves both lists out):

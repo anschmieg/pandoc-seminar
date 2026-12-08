@@ -112,7 +112,7 @@ local function caption_typst(caption)
   return write_markup(caption.long)
 end
 
-local function render_table(t, preserve_widths)
+local function render_table(t, preserve_widths, allow_landscape)
   local n = #t.colspecs
   if n == 0 then return nil end
   -- Pandoc also fills colspecs from pipe-table separator lengths; opt in
@@ -166,13 +166,30 @@ local function render_table(t, preserve_widths)
   -- Keep genuinely short tables together; long tables must remain breakable.
   local total = 0
   for _, row in ipairs(all) do for _, cell in ipairs(row.cells) do total = total + chars(plain(cell)) end end
-  if #all <= 4 and total <= 400 then output = "#block(breakable: false)[\n" .. output .. "\n]" end
+  if #all <= 4 and total <= 400 then
+    output = "#block(breakable: false)[\n" .. output .. "\n]"
+  elseif allow_landscape and n >= 4 then
+    output = "#academic-landscape-table[\n" .. output .. "\n]"
+  end
   return pandoc.RawBlock("typst", output)
 end
 
 function Pandoc(doc)
   local preserve_widths = doc.meta["table-preserve-input-widths"] == true
+  local landscape = doc.meta["table-landscape"]
+  if landscape ~= nil and landscape ~= false and pandoc.utils.stringify(landscape) ~= "auto" then
+    error("table-landscape must be auto or false")
+  end
+  if landscape and pandoc.utils.stringify(landscape) == "auto" then
+    -- Dedicated pages must be emitted at document level, outside cover content,
+    -- lists and other containers that cannot contain page breaks.
+    for index, block in ipairs(doc.blocks) do
+      if block.t == "Table" then
+        doc.blocks[index] = render_table(block, preserve_widths, true) or block
+      end
+    end
+  end
   return doc:walk({
-    Table = function(t) return render_table(t, preserve_widths) end,
+    Table = function(t) return render_table(t, preserve_widths, false) end,
   })
 end
