@@ -26,6 +26,11 @@ local function is_code(s)
   return chars(s) <= 5 and s:match("^[%+%-0-9Uu%.%?,/ ]+$") ~= nil
 end
 
+local function is_date(s)
+  return s:match("^%d%d?([./%-])%d%d?%1%d%d%d%d$") ~= nil
+    or s:match("^%d%d%d%d%-%d%d?%-%d%d?$") ~= nil
+end
+
 local function collect_rows(t)
   local headers, data, footer = {}, {}, {}
   for _, row in ipairs(t.head.rows) do headers[#headers + 1] = row end
@@ -53,9 +58,9 @@ local function typst_string(value)
 end
 
 local function column_profiles(headers, data, footer, n)
-  local profiles, centered = {}, {}
+  local profiles, centered, date_columns = {}, {}, {}
   for col = 1, n do
-    local count, volume, scores, peak = 0, 0, 0, 0
+    local count, volume, scores, dates, peak = 0, 0, 0, 0, 0
     local seen, words = {}, {}
     local function collect(row, is_body)
       local text = plain(row.cells[col])
@@ -64,6 +69,7 @@ local function column_profiles(headers, data, footer, n)
       if is_body then
         count = count + 1
         if is_code(text) then scores = scores + 1 end
+        if is_date(text) then dates = dates + 1 end
       end
       volume = volume + length
       peak = math.max(peak, length)
@@ -85,12 +91,14 @@ local function column_profiles(headers, data, footer, n)
     for i = 1, math.min(8, #words) do samples[i] = typst_string(words[i].value) end
     local word_list = table.concat(samples, ", ") .. (#samples == 1 and "," or "")
     local score_col = count > 0 and scores / count >= 0.85 and words[1].length <= 12
+    local date_col = count > 0 and dates == count
     profiles[col] = string.format(
-      "(words: (%s), volume: %d, peak: %d, compact: %s)", word_list, volume, peak, tostring(score_col)
+      "(words: (%s), volume: %d, peak: %d, compact: %s)", word_list, volume, peak, tostring(score_col or date_col)
     )
     centered[col] = score_col
+    date_columns[col] = date_col
   end
-  return profiles, centered
+  return profiles, centered, date_columns
 end
 
 local function write_markup(blocks)
@@ -110,16 +118,21 @@ local function write_markup(blocks)
   return trimmed(pandoc.write(doc, "typst"))
 end
 
-local function cell_typst(cell, center, header)
+local function cell_typst(cell, center, header, date_col)
   local content = write_markup(cell.contents)
+  if header then
+    content = "#strong[" .. content .. "]"
+  elseif date_col and is_date(plain(cell)) then
+    content = "#box[" .. content .. "]"
+  end
   local align = center and "center + top" or "left + top"
-  return "table.cell(" .. (header and "fill: academic-theme, " or "") .. "align: " .. align .. ")[" .. (header and "#strong[" .. content .. "]" or content) .. "]"
+  return "table.cell(" .. (header and "fill: academic-theme, " or "") .. "align: " .. align .. ")[" .. content .. "]"
 end
 
-local function row_typst(row, centered, header)
+local function row_typst(row, centered, date_columns, header)
   local cells = {}
   for col, cell in ipairs(row.cells) do
-    cells[#cells + 1] = "    " .. cell_typst(cell, centered[col], header)
+    cells[#cells + 1] = "    " .. cell_typst(cell, centered[col], header, date_columns[col])
   end
   return table.concat(cells, ",\n")
 end
@@ -149,19 +162,19 @@ local function render_table(t, preserve_widths, allow_landscape)
   end
   if not is_simple(all, n) then return nil end
 
-  local profiles, centered = column_profiles(headers, data, footer, n)
+  local profiles, centered, date_columns = column_profiles(headers, data, footer, n)
   local items = {}
   if #headers > 0 then
     local head_rows = {}
     for _, row in ipairs(headers) do
-      head_rows[#head_rows + 1] = row_typst(row, centered, true)
+      head_rows[#head_rows + 1] = row_typst(row, centered, date_columns, true)
     end
     items[#items + 1] = "  table.header(\n" .. table.concat(head_rows, ",\n") .. "\n  )"
   end
-  for _, row in ipairs(data) do items[#items + 1] = row_typst(row, centered) end
+  for _, row in ipairs(data) do items[#items + 1] = row_typst(row, centered, date_columns) end
   if #footer > 0 then
     local foot_rows = {}
-    for _, row in ipairs(footer) do foot_rows[#foot_rows + 1] = row_typst(row, centered) end
+    for _, row in ipairs(footer) do foot_rows[#foot_rows + 1] = row_typst(row, centered, date_columns) end
     items[#items + 1] = "  table.footer(\n" .. table.concat(foot_rows, ",\n") .. "\n  )"
   end
 

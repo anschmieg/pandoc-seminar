@@ -157,13 +157,14 @@ For simple tables, Seminar estimates how much room each column needs from
 the text in its cells. Typst measures a sample of long words in the active font,
 checks for usable breaks, and reserves space for those words and cell padding.
 Seminar distributes the remaining width several ways based on content length
-and keeps the candidate with the shortest measured table height. Score columns
-stay compact. If the width estimates cannot fit, Typst uses native automatic
-columns. The search compares a limited set of candidates, so unusually long
-tokens and wide tables can still need review.
+and keeps the candidate with the shortest measured table height. Score and date-only columns
+stay compact, and date values stay on one line. If the width estimates cannot
+fit, Typst uses native automatic columns. The search compares a limited set
+of candidates, so unusually long tokens and wide tables can still need review.
 
-Table cells allow hyphenation. Set `lang` to match the document for appropriate
-hyphenation patterns. For example, use `lang: de-DE` for German text.
+Table text favors breaks between words and can hyphenate when needed. Set
+`lang` to match the document for appropriate hyphenation patterns. For example,
+use `lang: de-DE` for German text.
 
 Set `table-preserve-input-widths: true` to honor Pandoc's column widths.
 Tables with spans or complex row headers use Pandoc's native rendering.

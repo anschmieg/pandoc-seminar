@@ -127,7 +127,9 @@ $endif$
 #let academic-cell-inset = 6pt
 #set table(inset: academic-cell-inset, stroke: (bottom: 0.4pt + rgb("#bbbbbb")))
 #show table.header: set text(weight: "bold")
-#show table.cell: set text(hyphenate: true)
+// Favor word boundaries in narrow cells while allowing necessary hyphenation.
+#show table.cell: set par(linebreaks: "optimized")
+#show table.cell: set text(hyphenate: true, costs: (hyphenation: 40000%))
 
 #let academic-fit-table(profiles, ..cells) = layout(size => {
   let count = profiles.len()
