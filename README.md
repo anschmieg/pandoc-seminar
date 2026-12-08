@@ -1,32 +1,32 @@
-# Academic Pandoc + Typst
+# Seminar
 
-Install Pandoc 3 and the Typst CLI, then unzip this folder. Open a terminal
-in the extracted `academic-pandoc-typst` folder and run:
+Seminar is a Pandoc template for academic papers. It uses Typst to produce
+A4 PDFs from Markdown, with optional covers, contents, and lists of figures
+and tables.
 
-```sh
-cd templates/academic-pandoc-typst
-pandoc --defaults=../../defaults/academic-pandoc-typst.yaml example.md --bibliography=references.bib -o example.pdf
-```
-
-For your own document, run Pandoc from the folder containing your Markdown.
-Pass the path to the extracted defaults file:
+Install Pandoc 3 and the Typst CLI. From the repository root, render the example:
 
 ```sh
-pandoc --defaults="/path/to/academic-pandoc-typst/defaults/academic-pandoc-typst.yaml" paper.md -o paper.pdf
+cd examples
+pandoc --data-dir=.. --defaults=seminar example.md --bibliography=references.bib -o example.pdf
 ```
 
-Replace `/path/to` with the actual location. Add `--bibliography=references.bib`
-if your document uses citations and you have a bibliography file by that name.
-The template uses installed fonts. See the [template guide](templates/academic-pandoc-typst/README.md)
-for cover settings, theme colours, lists, and tables.
-
-## Updating a Git checkout
-
-If you installed by cloning this repository, update it from its root:
+From your own document directory, point Pandoc at the checkout:
 
 ```sh
-git pull --ff-only
+pandoc --data-dir="/path/to/pandoc-seminar" --defaults=seminar paper.md -o paper.pdf
 ```
 
-Keep your papers and their bibliography files outside the checkout so updates
-can apply cleanly. The same defaults path works after each update.
+The defaults load citeproc and the Lua filters for table widths and list
+placement. Declare a bibliography in YAML or pass `--bibliography=references.bib`
+if your paper uses citations.
+
+To use the layout on its own:
+
+```sh
+pandoc --data-dir="/path/to/pandoc-seminar" --pdf-engine=typst --template=seminar paper.md -o paper.pdf
+```
+
+See the [template guide](docs/template-guide.md) for frontmatter options.
+Keep your own documents outside the checkout. To update a clone, run
+`git pull --ff-only` from its root.

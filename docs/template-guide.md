@@ -1,37 +1,9 @@
-# Academic Pandoc + Typst template
+# Seminar template guide
+
 
 A restrained A4 academic layout inspired by Dream Team v11 and editorial v2. Write in Markdown; Pandoc renders Typst source, and Typst compiles PDF. No fonts are bundled. The font list prefers installed Noto Serif, then Noto Serif CJK SC, Georgia, Liberation Serif and DejaVu Serif. Font availability and versions change pagination; Noto Serif CJK SC is a different family from regular Noto Serif.
 
-Install Pandoc 3 and the Typst CLI. Chezmoi installs the bundle under
-`~/.pandoc/templates/academic-pandoc-typst/` and registers a Pandoc defaults file.
-
-```sh
-pandoc --defaults=academic-pandoc-typst paper.md -o paper.pdf
-```
-
-The defaults load citeproc before the two Lua filters. Put `bibliography` and
-`csl` in your Markdown frontmatter or pass `--bibliography` and `--csl` on the
-command line. To render the bundled example from its directory:
-
-```sh
-pandoc --defaults=academic-pandoc-typst example.md --bibliography=references.bib -o /tmp/academic-example.pdf
-```
-
-For the Typst layout alone, use the installed template name or the absolute
-path to the entry point:
-
-```sh
-pandoc paper.md --pdf-engine=typst --template=academic-pandoc-typst -o paper.pdf
-pandoc paper.md --pdf-engine=typst --template="$HOME/.pandoc/templates/academic-pandoc-typst/academic.typst" -o paper.pdf
-```
-
-Pandoc appends `.typst` when you give it an extensionless template name. The
-installation provides a sibling `academic-pandoc-typst.typst` symlink, so the
-absolute path ending in `academic-pandoc-typst` also works if you omit the
-trailing slash. For a standalone copy of the bundle, point to `academic.typst`
-directly. The template supplies the typography, theme, and cover layout.
-Use the defaults for automatic table widths, citation processing, and list
-placement. Existing commands can still pass `--include-before-body=style.typ`.
+[See the README](../README.md) for installation and Pandoc commands.
 
 ## Tables
 
@@ -74,7 +46,7 @@ Keep the blank lines around the caption; Pandoc's `table_captions` and `implicit
 
 Simple tables size columns to their content rather than to the Markdown pipe separator lengths. Headers are bold and shaded, and inline `<br>` or `<br />` creates a line break inside a cell. Set `table-preserve-input-widths: true` in YAML to honor Pandoc's input column widths instead. Complex tables, and tables with only some input widths when that option is enabled, pass through Pandoc unchanged.
 
-`list-placement: back` is the default and puts enabled lists after the bibliography; use `front` to place them after an enabled table of contents and before the text. If you have an appendix and want back lists before it, place the single bibliography marker `::: {#refs}` / `:::` before an explicit top-level fenced Div `::: {.appendix}` containing the appendix. Run `--citeproc` before `list-placement.lua` as shown above. Back lists with an appendix but without a preceding bibliography marker fail closed. This is a convention choice, not a universal rule: follow your institution's guidance; e.g. [Potsdam](https://www.uni-potsdam.de/fileadmin/projects/germanistik/Informationen/Richtlinien_Hausarbeiten_2023-11.pdf) and [Hamburg](https://www.wiso.uni-hamburg.de/en/fachbereich-sozoek/professuren/busch/02-teaching/02-theses/guideline/style-and-citation-guide-german.html) differ. Review all generated contents and page breaks.
+`list-placement: back` is the default and puts enabled lists after the bibliography; use `front` to place them after an enabled table of contents and before the text. If you have an appendix and want back lists before it, place the single bibliography marker `::: {#refs}` / `:::` before an explicit top-level fenced Div `::: {.appendix}` containing the appendix. Run `--citeproc` before `list-placement.lua` as the Seminar defaults file does. Back lists with an appendix but without a preceding bibliography marker fail closed. This is a convention choice, not a universal rule: follow your institution's guidance; e.g. [Potsdam](https://www.uni-potsdam.de/fileadmin/projects/germanistik/Informationen/Richtlinien_Hausarbeiten_2023-11.pdf) and [Hamburg](https://www.wiso.uni-hamburg.de/en/fachbereich-sozoek/professuren/busch/02-teaching/02-theses/guideline/style-and-citation-guide-german.html) differ. Review all generated contents and page breaks.
 
 ## Theme colour
 

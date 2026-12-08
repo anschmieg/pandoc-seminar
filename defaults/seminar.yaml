@@ -1,0 +1,7 @@
+to: typst
+pdf-engine: typst
+template: ${.}/../templates/seminar.typst
+filters:
+  - type: citeproc
+  - ${.}/../filters/table-widths.lua
+  - ${.}/../filters/list-placement.lua

@@ -1,7 +1,0 @@
-to: typst
-pdf-engine: typst
-template: ${.}/../templates/academic-pandoc-typst/academic.typst
-filters:
-  - type: citeproc
-  - ${.}/../templates/academic-pandoc-typst/table-widths.lua
-  - ${.}/../templates/academic-pandoc-typst/list-placement.lua
