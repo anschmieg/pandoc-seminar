@@ -63,6 +63,33 @@ pandoc --data-dir="/path/to/pandoc-seminar" --pdf-engine=typst --template=semina
 Keep your own documents outside the checkout. To update a clone, run
 `git pull --ff-only` from its root.
 
+## Optional pagination pass
+
+Run `scripts/seminar-paginate` from your document directory when you want
+Seminar to try avoiding a split in the opening paragraph after a top-level
+heading. It uses the Seminar defaults, accepts normal Pandoc arguments, and
+requires Python 3 and Typst 0.15 or newer.
+
+```sh
+/path/to/pandoc-seminar/scripts/seminar-paginate paper.md -o paper.pdf
+```
+
+With the chezmoi checkout, the command is
+`"$HOME/.pandoc/templates/seminar/scripts/seminar-paginate"`.
+
+Seminar tries moving a heading and its opening paragraph to the following
+page. It keeps the move only when the paragraph fits there intact, no other
+tracked paragraph splits across more pages, and the total page count does
+not increase. Heading, paragraph and table-row positions must agree from a
+point within two pages of the original split's continuation. At least two
+distinct elements must confirm the match inside that window. These anchors
+check where the layout resumes, with a tolerance of 0.1 pt. They do not
+compare every line or graphic.
+
+The pass considers up to 12 alternative breaks, working forward and checking
+each against the layout with any earlier accepted breaks. Typst exports one
+PDF after the trials. The standard `seminar` defaults run without this pass.
+
 ## Cover and contents
 
 Both `cover` and `toc` default to false when omitted. Use one YAML field: `cover: false` disables it, `cover: true` creates a separate cover, and `cover: shared` places it with the contents. The old `cover-layout` field is rejected with an error so that legacy documents cannot silently change layout: replace `cover: true` + `cover-layout: shared` with `cover: shared`; replace `cover: true` + `cover-layout: separate` with `cover: true`, and remove `cover-layout`.

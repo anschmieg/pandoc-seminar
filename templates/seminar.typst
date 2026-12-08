@@ -357,3 +357,7 @@ $for(include-after)$
 
 $include-after$
 $endfor$
+
+$if(seminar-pagination)$
+#context [#metadata((physical: here().page(), counter: counter(page).final().first()))<seminar-pagination-pages>]
+$endif$

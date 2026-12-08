@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""Pandoc's Typst PDF engine with an optional pagination search."""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+LOOKAHEAD = 2
+MAX_TRIALS = 12
+POSITION_TOLERANCE = 0.1  # PDF points
+PROBE = """(
+  pages: query(<seminar-pagination-pages>).first().value,
+  anchors: query(<seminar-pagination-anchor>).map(
+    it => (key: it.value, position: it.location().position())
+  ),
+)"""
+SHARED_OPTIONS = {
+    "--root", "--input", "--font-path", "--package-path", "--package-cache-path",
+    "--creation-timestamp", "--jobs", "-j", "--features", "--diagnostic-format",
+}
+SHARED_FLAGS = {"--ignore-system-fonts", "--ignore-embedded-fonts"}
+EXPORT_OPTIONS = {
+    "--format", "-f", "--pages", "--pdf-standard", "--ppi", "--deps",
+    "--deps-format", "--timings",
+}
+EXPORT_FLAGS = {"--pretty", "--no-pdf-tags"}
+
+
+def eval_options(options):
+    """Retain the settings that can affect layout. Delegate unknown invocations."""
+    result = []
+    remaining = iter(options)
+    for option in remaining:
+        name, equals, value = option.partition("=")
+        if name in SHARED_OPTIONS | EXPORT_OPTIONS:
+            if not equals:
+                value = next(remaining)
+            if name in SHARED_OPTIONS:
+                if name == "--input" and value.startswith("seminar-breaks="):
+                    raise ValueError("seminar-breaks is reserved")
+                result.extend((name, value))
+        elif option in SHARED_FLAGS:
+            result.append(option)
+        elif option not in EXPORT_FLAGS:
+            raise ValueError("unrecognized Typst option")
+    return result
+
+
+def selection_input(breaks):
+    return ["--input", "seminar-breaks=" + ",".join(map(str, breaks))]
+
+
+def probe(engine, source, options, breaks):
+    result = subprocess.run(
+        [engine, "eval", "--in", source, *options, *selection_input(breaks), PROBE],
+        capture_output=True, text=True, check=True,
+    )
+    # Typst can return a layout alongside a convergence warning.
+    if "converge" in result.stderr.lower():
+        raise ValueError("Typst layout did not converge")
+    return Layout(json.loads(result.stdout))
+
+
+class Layout:
+    def __init__(self, data):
+        pages = data["pages"]
+        if pages["physical"] != pages["counter"]:
+            raise ValueError("physical page count and page counter disagree")
+        self.pages = pages["physical"]
+        self.positions = {}
+        self.openings = {}
+        for item in data["anchors"]:
+            key, position = item["key"], item["position"]
+            identifier = (key["block"], key["row"], key["kind"])
+            self.positions.setdefault(identifier, []).append((
+                position["page"], points(position["x"]), points(position["y"]),
+            ))
+            if key["opening"]:
+                self.openings[key["block"]] = key["opening"]
+        for positions in self.positions.values():
+            positions.sort()
+        self.paragraphs = {
+            block: (self.page(block, "start"), self.page(block, "end"))
+            for block, row, kind in self.positions
+            if kind == "start" and (block, row, "end") in self.positions
+        }
+
+    def page(self, block, kind):
+        positions = self.positions.get((block, 0, kind), ())
+        return positions[0][0] if len(positions) == 1 else None
+
+
+def points(value):
+    match = re.fullmatch(r"(-?\d+(?:\.\d+)?)pt", value)
+    if not match:
+        raise ValueError("unexpected Typst coordinate")
+    return float(match[1])
+
+
+def matches(before, after):
+    return len(before) == len(after) and all(
+        a[0] == b[0] and abs(a[1] - b[1]) <= POSITION_TOLERANCE
+        and abs(a[2] - b[2]) <= POSITION_TOLERANCE
+        for a, b in zip(before, after)
+    )
+
+
+def improves(current, trial, heading, opening):
+    if trial.pages > current.pages:
+        return False
+
+    original_end = current.paragraphs[opening][1]
+    moved_page = trial.page(heading, "heading")
+    if moved_page != original_end or trial.paragraphs.get(opening) != (moved_page, moved_page):
+        return False
+
+    keys = current.positions.keys() | trial.positions.keys()
+    unchanged = {
+        key: matches(current.positions.get(key, ()), trial.positions.get(key, ()))
+        for key in keys
+    }
+    if any(not same for key, same in unchanged.items() if key[0] < heading):
+        return False
+
+    # Find the point after which every remaining anchor matches. Bound the
+    # distance to that point, then require confirmation from a second unit.
+    def anchor_order(key):
+        block, row, kind = key
+        return block, row, kind == "end"
+
+    last_changed = max(anchor_order(key) for key, same in unchanged.items() if not same)
+    deadline = original_end + LOOKAHEAD
+    units = {
+        key[:2]
+        for key, same in unchanged.items()
+        if same and anchor_order(key) > last_changed and current.positions[key][0][0] <= deadline
+    }
+    if len(units) < 2:
+        return False
+
+    for paragraph, (start, end) in current.paragraphs.items():
+        revised = trial.paragraphs.get(paragraph)
+        if not revised or None in (start, end, *revised):
+            return False
+        if revised[1] - revised[0] > end - start:
+            return False
+    return True
+
+
+def choose_breaks(engine, source, options):
+    current = probe(engine, source, options, [])
+    accepted = []
+    trials = 0
+    for heading, opening in sorted(current.openings.items()):
+        span = current.paragraphs.get(opening)
+        if not span or span[0] is None or span[1] != span[0] + 1:
+            continue
+        if current.page(heading, "heading") != span[0]:
+            continue
+        if trials == MAX_TRIALS:
+            break
+        trials += 1
+        try:
+            trial = probe(engine, source, options, [*accepted, heading])
+        except (ValueError, KeyError, TypeError, subprocess.CalledProcessError):
+            continue
+        if improves(current, trial, heading, opening):
+            accepted.append(heading)
+            current = trial
+    return accepted
+
+
+def find_typst():
+    wrapper = Path(__file__).resolve()
+    for directory in os.get_exec_path():
+        found = shutil.which("typst", path=directory or ".")
+        if found and Path(found).resolve() != wrapper:
+            return str(Path(found).absolute())
+    return None
+
+
+def main(args):
+    engine = find_typst()
+    if engine is None:
+        print("Seminar could not find the Typst executable on PATH.", file=sys.stderr)
+        return 127
+    command = [engine, *args]
+    if len(args) < 3 or args[0] != "compile" or args[-2] == "-":
+        return subprocess.call(command)
+    source = args[-2]
+    try:
+        # Pandoc puts the input and output after its PDF engine options.
+        if "<seminar-pagination-pages>" not in Path(source).read_text(encoding="utf-8"):
+            return subprocess.call(command)
+        options = eval_options(args[1:-2])
+        breaks = choose_breaks(engine, source, options)
+    except subprocess.CalledProcessError as error:
+        print(f"Seminar pagination unavailable; using the original layout.\n{error.stderr.rstrip()}", file=sys.stderr)
+    except (OSError, StopIteration, ValueError, KeyError, TypeError) as error:
+        print(f"Seminar pagination unavailable; using the original layout: {error}", file=sys.stderr)
+    else:
+        if breaks:
+            print(f"Seminar pagination improved {len(breaks)} heading break(s).", file=sys.stderr)
+            return subprocess.call([engine, "compile", *selection_input(breaks), *args[1:]])
+    return subprocess.call(command)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
