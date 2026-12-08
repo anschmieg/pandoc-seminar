@@ -1,0 +1,243 @@
+#let horizontalrule = line(start: (25%,0%), end: (75%,0%))
+#let divider = if "divider" in std { std.divider } else { horizontalrule }
+
+#show terms.item: it => block(breakable: false)[
+  #text(weight: "bold")[#it.term]
+  #block(inset: (left: 1.5em, top: -0.4em))[#it.description]
+]
+
+#set table(
+  inset: 6pt,
+  stroke: none
+)
+
+#show figure.where(
+  kind: table
+): set figure.caption(position: $if(table-caption-position)$$table-caption-position$$else$top$endif$)
+
+#show figure.where(
+  kind: image
+): set figure.caption(position: $if(figure-caption-position)$$figure-caption-position$$else$bottom$endif$)
+
+$if(highlighting-definitions)$
+// syntax highlighting functions from skylighting:
+$highlighting-definitions$
+
+$endif$
+$if(template)$
+#import "$template$": conf
+$else$
+$template.typst()$
+$endif$
+
+$if(smart)$
+$else$
+#set smartquote(enabled: false)
+
+$endif$
+$for(header-includes)$
+$header-includes$
+
+$endfor$
+#show: doc => conf(
+  margin: (x: 25.4mm, y: 25.4mm),
+  paper: "a4",
+$if(keywords)$
+  keywords: ($for(keywords)$$keywords$$sep$,$endfor$),
+$endif$
+$if(lang)$
+  lang: "$lang$",
+$endif$
+$if(region)$
+  region: "$region$",
+$endif$
+$if(abstract-title)$
+  abstract-title: [$abstract-title$],
+$endif$
+$if(abstract)$
+  abstract: [$abstract$],
+$endif$
+$if(thanks)$
+  thanks: [$thanks$],
+$endif$
+$if(mainfont)$
+  font: ("$mainfont$",),
+$endif$
+$if(fontsize)$
+  fontsize: $fontsize$,
+$endif$
+$if(mathfont)$
+  mathfont: ($for(mathfont)$"$mathfont$",$endfor$),
+$endif$
+$if(codefont)$
+  codefont: ($for(codefont)$"$codefont$",$endfor$),
+$endif$
+$if(linestretch)$
+  linestretch: $linestretch$,
+$endif$
+$if(section-numbering)$
+  sectionnumbering: "$section-numbering$",
+$endif$
+  pagenumbering: $if(page-numbering)$"$page-numbering$"$else$none$endif$,
+$if(linkcolor)$
+  linkcolor: [$linkcolor$],
+$endif$
+$if(citecolor)$
+  citecolor: [$citecolor$],
+$endif$
+$if(filecolor)$
+  filecolor: [$filecolor$],
+$endif$
+  cols: $if(columns)$$columns$$else$1$endif$,
+  doc,
+)
+
+#let academic-plain-text(value, field) = {
+  let parts = value.fields().at("children", default: (value,))
+  assert(parts.all(part => part.func() == text or part.func() == [\#].func()), message: field + " must be plain text")
+  parts.map(part => part.text).join()
+}
+
+#let academic-theme = {
+  let theme = [$theme-color$]
+  let hex = if theme == [] { "#f1f0ed" } else { academic-plain-text(theme, "theme-color") }
+  assert(hex.match(regex("^#[0-9a-fA-F]{6}$$")) != none, message: "theme-color must be #RRGGBB")
+  let color = rgb(hex)
+  let (r, g, b, _) = color.components()
+  let linear(component) = {
+    let channel = float(component)
+    if channel <= 0.04045 { channel / 12.92 } else { calc.pow((channel + 0.055) / 1.055, 2.4) }
+  }
+  let luminance = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+  assert(luminance >= 0.70, message: "theme-color must be light for readable dark text")
+  color
+}
+
+#set text(font: ("Noto Serif", "Noto Serif CJK SC", "Georgia", "Liberation Serif", "DejaVu Serif"), size: 11pt, top-edge: 0.8em, bottom-edge: -0.2em, fill: rgb("#222222"))
+#set par(leading: 0.5em, spacing: 1.0em, justify: false)
+#show heading: set block(above: 1.25em, below: 0.55em)
+#show heading.where(level: 1): set text(size: 16pt, weight: "bold")
+#show heading.where(level: 2): set text(size: 13pt, weight: "bold")
+#show heading.where(level: 3): set text(size: 11.5pt, weight: "bold")
+#set table(inset: 6pt, stroke: (bottom: 0.4pt + rgb("#bbbbbb")))
+#show table.header: set text(weight: "bold")
+
+#show quote.where(block: true): it => block(width: 100%, stroke: (left: 3pt + academic-theme), inset: (left: 12pt), it.body)
+
+#show figure.where(kind: table): set block(breakable: true)
+
+$for(include-before)$
+$include-before$
+
+$endfor$
+$if(line-spacing)$
+#let academic-line-spacing = $line-spacing$
+#if type(academic-line-spacing) != int and type(academic-line-spacing) != float { panic("line-spacing must be a number") }
+#if academic-line-spacing < 1 or academic-line-spacing > 3 { panic("line-spacing must be between 1 and 3") }
+#set par(leading: (academic-line-spacing - 1) * 1em)
+$endif$
+
+#let academic-title-case(value) = {
+  let minor = ("a", "an", "the", "and", "but", "or", "nor", "as", "at", "by", "for", "in", "of", "on", "per", "to", "via", "with")
+  let words = value.matches(regex("[\\p{L}\\p{N}]+(?:['’][\\p{L}\\p{N}]+)*"))
+  let result = ""
+  let cursor = 0
+  for (index, word) in words.enumerate() {
+    let gap = value.slice(cursor, word.start)
+    let original = word.text
+    let lowercase = lower(original)
+    let emphasized = not value.slice(0, word.start).contains(regex("\\p{L}")) or index == words.len() - 1 or gap.contains(":")
+    result += gap + if minor.contains(lowercase) {
+      if emphasized { upper(lowercase.first()) + lowercase.slice(lowercase.first().len()) } else { lowercase }
+    } else if original == lowercase {
+      upper(original.first()) + original.slice(original.first().len())
+    } else {
+      original
+    }
+    cursor = word.end
+  }
+  result + value.slice(cursor)
+}
+#let academic-title-content(body) = [
+  #show regex(".+"): it => academic-title-case(it.text)
+  #body
+]
+#show heading: academic-title-content
+#show outline.entry: academic-title-content
+
+#let academic-cover = academic-plain-text([$if(cover)$$cover$$else$false$endif$], "cover")
+#assert([$cover-layout$] == [], message: "cover-layout is obsolete: use cover: false, true or shared")
+#assert(academic-cover in ("false", "true", "shared"), message: "cover must be false, true or shared")
+#if academic-cover != "false" [
+$if(title)$
+$else$
+  #panic("cover requires title")
+$endif$
+#v(1.5em)
+#align(center, text(size: 20pt, weight: "bold", academic-title-content[$title$]))
+#v(2em)
+#block(width: 100%)[
+  #align(right)[
+$if(author)$
+    $for(author)$$author$$sep$; $endfor$ #linebreak()
+$endif$
+$if(student-id)$
+    Student ID: $student-id$ #linebreak()
+$endif$
+$if(date)$
+    $date$
+$endif$
+  ]
+]
+#v(1fr, weak: true)
+#block(width: 100%)[
+  #align(left)[
+$if(institution)$
+    $institution$ #linebreak()
+$endif$
+$if(department)$
+    $department$ #linebreak()
+$endif$
+$if(course)$
+    $course$ #linebreak()
+$endif$
+$if(supervisor)$
+    Supervisor: $supervisor$ #linebreak()
+$endif$
+  ]
+]
+#if academic-cover == "true" [
+  #v(10mm)
+  #pagebreak(weak: true)
+]
+]
+$if(toc)$
+#if academic-cover == "shared" { v(8mm) }
+#heading(level: 1, outlined: false, numbering: none)[Contents]
+#outline(title: none, depth: $toc-depth$)
+#if academic-cover == "shared" { v(5mm) }
+#pagebreak(weak: true)
+$endif$
+
+$body$
+
+$if(citations)$
+$for(nocite-ids)$
+#cite(label("${it}"), form: none)
+$endfor$
+$if(csl)$
+
+#set bibliography(style: "$csl$")
+$elseif(bibliographystyle)$
+
+#set bibliography(style: "$bibliographystyle$")
+$endif$
+$if(bibliography)$
+
+#bibliography(($for(bibliography)$"$bibliography$"$sep$,$endfor$)$if(full-bibliography)$, full: true$endif$)
+$endif$
+$endif$
+$for(include-after)$
+
+$include-after$
+$endfor$
