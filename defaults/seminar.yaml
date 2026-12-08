@@ -3,6 +3,7 @@ pdf-engine: typst
 template: ${.}/../templates/seminar.typst
 filters:
   - ${.}/../filters/optional-citation-files.lua
+  - ${.}/../filters/cover-content.lua
   - type: citeproc
   - ${.}/../filters/table-widths.lua
   - ${.}/../filters/list-placement.lua

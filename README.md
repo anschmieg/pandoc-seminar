@@ -23,12 +23,27 @@ You can also pass the defaults file by its full path:
 pandoc --defaults="/path/to/pandoc-seminar/defaults/seminar.yaml" paper.md -o paper.pdf
 ```
 
-If `--defaults=seminar` reports `seminar: withBinaryFile: does not exist`,
-Pandoc could not find the named defaults file. Cloning the repository does
-not register it with Pandoc. Use either command above. If you installed
-Seminar through chezmoi, check the `User data directory` line in
-`pandoc --version`; you can point `--data-dir` to `$HOME/.pandoc` explicitly
-when Pandoc uses a different directory.
+### Install the short commands on macOS or Linux
+
+Run `pandoc --version` and check its `User data directory`. The commands below
+use the usual macOS and Linux path. Set `data` to the reported directory if it
+differs, or set `repo` to your existing checkout if it lives elsewhere.
+
+```sh
+data="${XDG_DATA_HOME:-$HOME/.local/share}/pandoc"
+repo="$data/templates/pandoc-seminar"
+mkdir -p "$data/defaults" "$data/templates"
+if [ ! -e "$repo" ]; then
+  git clone https://github.com/anschmieg/pandoc-seminar.git "$repo"
+fi
+ln -s "$repo/defaults/seminar.yaml" "$data/defaults/seminar.yaml"
+ln -s "$repo/templates/seminar.typst" "$data/templates/seminar.typst"
+```
+
+Now `pandoc --defaults=seminar paper.md -o paper.pdf` works from your document
+directory. If Pandoc reports `seminar: withBinaryFile: does not exist`, check
+that the defaults symlink is in the active data directory and points to the
+checkout. You can also use either explicit-path command above.
 
 The defaults load citeproc and the Lua filters for table widths and list
 placement. A plain Markdown file is enough. If you have citation data, use inline
@@ -71,8 +86,34 @@ Only title is required for an enabled cover. Author may be a string or simple li
 
 ## Custom cover content
 
-Use `cover-content` with either cover mode to add Markdown below the
-standard cover fields. A YAML literal block preserves paragraph breaks.
+With `--defaults=seminar`, put a single top-level fenced Div after the YAML
+frontmatter. Use either `cover: true` or `cover: shared` and write the Div
+contents as ordinary Markdown.
+
+```markdown
+---
+title: "Teaching the sense of sight"
+cover: shared
+toc: true
+---
+
+::: cover-content
+**Observation focus**
+
+Describe and compare visual impressions.
+
+- Work with a partner.
+- Record one observation.
+:::
+
+# Lesson plan
+
+The first section of the document starts here.
+```
+
+You can also use the YAML literal block below. Indent its contents under
+`cover-content: |`. This form also works when using `--template=seminar` alone.
+Use one form per document.
 
 ```yaml
 ---
@@ -94,8 +135,8 @@ can flow across pages. Cover headings stay out of the table of contents.
 A separate cover ends before the contents or body begins. A shared cover
 lets the contents start wherever space allows, and a long table of contents
 can continue onto further pages. With the contents switched off, the body
-can follow a shared cover on the same page. `cover-content` is used only when
-a cover is enabled.
+can follow a shared cover on the same page. When the cover is disabled, the
+fenced Div stays in the body and the YAML field is ignored.
 
 ## Cover groups and long tables
 
