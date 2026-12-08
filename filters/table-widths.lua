@@ -177,10 +177,10 @@ end
 function Pandoc(doc)
   local preserve_widths = doc.meta["table-preserve-input-widths"] == true
   local landscape = doc.meta["table-landscape"]
-  if landscape ~= nil and landscape ~= false and pandoc.utils.stringify(landscape) ~= "auto" then
-    error("table-landscape must be auto or false")
+  if landscape ~= nil and type(landscape) ~= "boolean" and pandoc.utils.stringify(landscape) ~= "auto" then
+    error("table-landscape must be auto, true, or false")
   end
-  if landscape and pandoc.utils.stringify(landscape) == "auto" then
+  if landscape ~= false then
     -- Dedicated pages must be emitted at document level, outside cover content,
     -- lists and other containers that cannot contain page breaks.
     for index, block in ipairs(doc.blocks) do

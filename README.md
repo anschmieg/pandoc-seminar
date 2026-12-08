@@ -159,9 +159,12 @@ Tested with Pandoc 3.9 and Typst CLI 0.15.1. All four shared-cover sample pages,
 
 ### Landscape pages for wide tables
 
-Add `table-landscape: auto` to the document's YAML frontmatter and render with
-`--defaults=seminar`. Seminar considers long, simple top-level tables with at
-least four columns. It measures each eligible table at the portrait and
+With `--defaults=seminar`, automatic landscape placement is on by default.
+In the document's YAML frontmatter, `table-landscape: auto` and
+`table-landscape: true` explicitly enable the same behavior. Use
+`table-landscape: false` to keep tables in the normal page flow.
+
+Seminar considers long, simple top-level tables with at least four columns. It measures each eligible table at the portrait and
 landscape A4 widths using the document's typography. A table gets dedicated
 landscape pages only if its portrait layout uses at least 60% of the usable
 page height, the wider layout cuts its measured height by at least 25%, and
@@ -169,8 +172,7 @@ the estimated number of pages occupied by the table does not increase.
 
 The table can continue across landscape pages with repeated headers. The
 document returns to portrait afterwards. Starting a table on a dedicated
-page can still increase the document's total page count. Omit the option or
-set `table-landscape: false` to use portrait throughout.
+page can still increase the document's total page count.
 
 
 ## Optional lists and cross-references
