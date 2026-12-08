@@ -193,7 +193,11 @@ $if(date)$
 $endif$
   ]
 ]
+$if(cover-content)$
+#v(1em, weak: true)
+$else$
 #v(1fr, weak: true)
+$endif$
 #block(width: 100%)[
   #align(left)[
 $if(institution)$
@@ -210,6 +214,15 @@ $if(supervisor)$
 $endif$
   ]
 ]
+$if(cover-content)$
+#v(1em, weak: true)
+#{
+  set heading(outlined: false, numbering: none)
+  [
+$cover-content$
+  ]
+}
+$endif$
 #if academic-cover == "true" [
   #v(10mm)
   #pagebreak(weak: true)
