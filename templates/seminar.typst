@@ -124,8 +124,74 @@ $endif$
 #show heading.where(level: 1): set text(size: 16pt, weight: "bold")
 #show heading.where(level: 2): set text(size: 13pt, weight: "bold")
 #show heading.where(level: 3): set text(size: 11.5pt, weight: "bold")
-#set table(inset: 6pt, stroke: (bottom: 0.4pt + rgb("#bbbbbb")))
+#let academic-cell-inset = 6pt
+#set table(inset: academic-cell-inset, stroke: (bottom: 0.4pt + rgb("#bbbbbb")))
 #show table.header: set text(weight: "bold")
+#show table.cell: set text(hyphenate: true)
+
+#let academic-fit-table(profiles, ..cells) = layout(size => {
+  let count = profiles.len()
+  if count == 1 {
+    return table(columns: (1fr,), ..cells)
+  }
+  let native = table(columns: count, ..cells)
+  if size.width == 0pt or size.width == auto {
+    return native
+  }
+
+  // Reserve room for representative long tokens before distributing spare width.
+  let token-width(word, compact) = {
+    let token = text(weight: "bold", hyphenate: true, word)
+    let natural = measure(token)
+    if not compact {
+      // A width below the constraint means Typst found a usable line break.
+      // Keep short labels intact and avoid solutions with very tall fragments.
+      for ratio in (0.55, 0.7, 0.85) {
+        let limit = ratio * natural.width
+        let wrapped = measure(token, width: limit)
+        if wrapped.width < limit and wrapped.height > natural.height and wrapped.height <= 3.2 * natural.height {
+          return limit
+        }
+      }
+    }
+    natural.width
+  }
+  let floors = profiles.map(col => {
+    let widths = col.words.map(word => token-width(word, col.compact))
+    calc.max(0pt, ..widths) + 2 * academic-cell-inset
+  })
+  let spare = size.width - floors.sum()
+  if spare <= 0pt {
+    return native
+  }
+
+  let add-space = weights => {
+    let total = weights.sum()
+    if total == 0 {
+      return floors.map(width => width + spare / count)
+    }
+    range(count).map(i => floors.at(i) + spare * weights.at(i) / total)
+  }
+  let weights = score => profiles.map(col => if col.compact { 0 } else { score(col) })
+  let candidates = (
+    add-space(weights(col => calc.sqrt(col.volume))),
+    add-space(weights(col => col.volume)),
+    add-space(weights(col => col.peak)),
+    add-space(weights(col => calc.pow(col.peak, 2))),
+    add-space(weights(col => if col.volume > 0 { 1 } else { 0 })),
+  )
+  let best = table(columns: candidates.first(), ..cells)
+  let height = measure(best, width: size.width).height
+  for widths in candidates.slice(1) {
+    let candidate = table(columns: widths, ..cells)
+    let candidate-height = measure(candidate, width: size.width).height
+    if candidate-height < height {
+      best = candidate
+      height = candidate-height
+    }
+  }
+  best
+})
 
 #show quote.where(block: true): it => block(width: 100%, stroke: (left: 3pt + academic-theme), inset: (left: 12pt), it.body)
 

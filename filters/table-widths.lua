@@ -48,32 +48,49 @@ local function is_simple(rows, n)
   return true
 end
 
-local function column_dimensions(headers, data, footer, n)
-  local weights, centered = {}, {}
+local function typst_string(value)
+  return '"' .. value:gsub('\\', '\\\\'):gsub('"', '\\"') .. '"'
+end
+
+local function column_profiles(headers, data, footer, n)
+  local profiles, centered = {}, {}
   for col = 1, n do
-    local count, sum, symbols, longest = 0, 0, 0, 0
-    local compact_labels = col == 1 and n > 1
-    local function measure(row, is_body)
+    local count, volume, scores, peak = 0, 0, 0, 0
+    local seen, words = {}, {}
+    local function collect(row, is_body)
       local text = plain(row.cells[col])
-      if text ~= "" then
-        if text:find("%s") or chars(text) > 16 then compact_labels = false end
-        local length = math.min(chars(text), 120)
-        if is_body then count = count + 1; sum = sum + length; if is_code(text) then symbols = symbols + 1 end end
-        for word in text:gmatch("%S+") do longest = math.max(longest, math.min(chars(word), 30)) end
+      if text == "" then return end
+      local length = chars(text)
+      if is_body then
+        count = count + 1
+        if is_code(text) then scores = scores + 1 end
+      end
+      volume = volume + length
+      peak = math.max(peak, length)
+      for word in text:gmatch("%S+") do
+        if not seen[word] then
+          seen[word] = true
+          words[#words + 1] = {value = word, length = chars(word)}
+        end
       end
     end
-    for _, row in ipairs(headers) do measure(row, false) end
-    for _, row in ipairs(data) do measure(row, true) end
-    for _, row in ipairs(footer) do measure(row, false) end
-    local avg = count > 0 and sum / count or 0
-    local score_col = count > 0 and symbols / count >= 0.85 and longest <= 12
-    local weight = score_col and 0.85 or math.max(1, 0.75 + 0.20 * math.sqrt(avg) + 0.045 * longest)
-    -- Fit short row labels to their rendered width, including cell padding.
-    weights[col] = compact_labels and count > 0 and not score_col and "auto"
-      or string.format("%.2ffr", math.min(weight, 3.5))
+    for _, row in ipairs(headers) do collect(row, false) end
+    for _, row in ipairs(data) do collect(row, true) end
+    for _, row in ipairs(footer) do collect(row, false) end
+    table.sort(words, function(a, b)
+      if a.length == b.length then return a.value < b.value end
+      return a.length > b.length
+    end)
+    local samples = {}
+    for i = 1, math.min(8, #words) do samples[i] = typst_string(words[i].value) end
+    local word_list = table.concat(samples, ", ") .. (#samples == 1 and "," or "")
+    local score_col = count > 0 and scores / count >= 0.85 and words[1].length <= 12
+    profiles[col] = string.format(
+      "(words: (%s), volume: %d, peak: %d, compact: %s)", word_list, volume, peak, tostring(score_col)
+    )
     centered[col] = score_col
   end
-  return weights, centered
+  return profiles, centered
 end
 
 local function write_markup(blocks)
@@ -132,8 +149,7 @@ local function render_table(t, preserve_widths, allow_landscape)
   end
   if not is_simple(all, n) then return nil end
 
-  local weights, centered = column_dimensions(headers, data, footer, n)
-  if preserve_widths and explicit_count == n then weights = explicit end
+  local profiles, centered = column_profiles(headers, data, footer, n)
   local items = {}
   if #headers > 0 then
     local head_rows = {}
@@ -149,12 +165,17 @@ local function render_table(t, preserve_widths, allow_landscape)
     items[#items + 1] = "  table.footer(\n" .. table.concat(foot_rows, ",\n") .. "\n  )"
   end
 
-  local expression = "table(\n  columns: (" .. table.concat(weights, ", ") .. "),\n" ..
-      table.concat(items, ",\n") .. "\n)"
+  local expression
+  if preserve_widths and explicit_count == n then
+    expression = "table(\n  columns: (" .. table.concat(explicit, ", ") .. ",),\n"
+  else
+    expression = "academic-fit-table(\n  (" .. table.concat(profiles, ", ") .. ",),\n"
+  end
+  expression = expression .. table.concat(items, ",\n") .. "\n)"
   local caption = caption_typst(t.caption)
   local output
   if caption then
-    output = "#figure(\n" .. expression .. ",\ncaption: [" .. caption .. "],\n)"
+    output = "#figure(\n" .. expression .. ",\nkind: table,\ncaption: [" .. caption .. "],\n)"
   else
     output = "#" .. expression
   end

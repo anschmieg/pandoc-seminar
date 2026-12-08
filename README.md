@@ -153,7 +153,21 @@ Cover layout: title first, institution details below on the left, author details
 
 ## Tables
 
-For simple tables without Pandoc-specified column widths, the Lua filter estimates proportional widths from body text length and longest words, uses compact numeric columns and repeats table headings. It preserves explicit widths when all are specified; mixed-width tables pass through unchanged, including widths inferred by Pandoc from some Markdown table syntaxes. To control widths use a Markdown table form that specifies them (e.g. Pandoc grid or multiline tables), or remove the filter for that document. Spans, row headers and complex table structures pass through Pandoc unchanged. The estimate is character-based, not a font-metric measurement; long URLs, very wide tables, unusual scripts, alignment and tiny columns require visual review or manual adjustment. Filter-generated cells use left alignment except numeric columns, which are centered. It is adapted from the supplied office-tables.lua, without its subject-specific German heading rules.
+For simple tables, Seminar estimates how much room each column needs from
+the text in its cells. Typst measures a sample of long words in the active font,
+checks for usable breaks, and reserves space for those words and cell padding.
+Seminar distributes the remaining width several ways based on content length
+and keeps the candidate with the shortest measured table height. Score columns
+stay compact. If the width estimates cannot fit, Typst uses native automatic
+columns. The search compares a limited set of candidates, so unusually long
+tokens and wide tables can still need review.
+
+Table cells allow hyphenation. Set `lang` to match the document for appropriate
+hyphenation patterns. For example, use `lang: de-DE` for German text.
+
+Set `table-preserve-input-widths: true` to honor Pandoc's column widths.
+Tables with spans or complex row headers use Pandoc's native rendering.
+
 
 Tested with Pandoc 3.9 and Typst CLI 0.15.1. All four shared-cover sample pages, five separate-cover pages, and all three synthetic long-table pages were visually inspected. The layout uses A4 with 25.4 mm on all sides. Body text is 11 pt; fixed text edges of 0.8em and -0.2em plus 0.5em leading yield a nominal 1.5em (16.5 pt) baseline interval for ordinary body lines. In the sample PDF, matching glyphs on two adjacent lines measured 16.5 pt apart. Mixed sizes, equations, inline objects and font fallbacks can increase the interval. Paragraph spacing is 1em; heading block spacing is 1.25em above and 0.55em below. This follows [Typst's leading and text-edge model](https://typst.app/docs/reference/model/par/#parameters-leading), not a claim that `leading: 1.5em` means 1.5 line spacing. The template derives from Pandoc 3.9's default and may need review after upgrades.
 
