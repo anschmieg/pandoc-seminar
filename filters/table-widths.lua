@@ -76,16 +76,25 @@ local function column_dimensions(headers, data, footer, n)
   return weights, centered
 end
 
-local function cell_typst(cell, center, header)
-  -- Pandoc's own Typst writer handles emphasis, escaping, links, and footnotes.
-  local doc = pandoc.Pandoc(cell.contents):walk({
+local function write_markup(blocks)
+  -- A Typst markup backslash needs trailing whitespace. An explicit call
+  -- preserves the break even immediately before a closing content bracket.
+  local function linebreak()
+    return pandoc.RawInline("typst", "#linebreak()")
+  end
+  local doc = pandoc.Pandoc(blocks):walk({
+    LineBreak = linebreak,
     RawInline = function(inline)
       if inline.format == "html" and inline.text:lower():match("^<br%s*/?%s*>$") then
-        return pandoc.LineBreak()
+        return linebreak()
       end
     end,
   })
-  local content = trimmed(pandoc.write(doc, "typst"))
+  return trimmed(pandoc.write(doc, "typst"))
+end
+
+local function cell_typst(cell, center, header)
+  local content = write_markup(cell.contents)
   local align = center and "center + top" or "left + top"
   return "table.cell(" .. (header and "fill: academic-theme, " or "") .. "align: " .. align .. ")[" .. (header and "#strong[" .. content .. "]" or content) .. "]"
 end
@@ -100,7 +109,7 @@ end
 
 local function caption_typst(caption)
   if not caption or not caption.long or #caption.long == 0 then return nil end
-  return trimmed(pandoc.write(pandoc.Pandoc(caption.long), "typst"))
+  return write_markup(caption.long)
 end
 
 local function render_table(t, preserve_widths)
