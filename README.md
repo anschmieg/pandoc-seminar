@@ -157,7 +157,9 @@ For simple tables, Seminar estimates how much room each column needs from
 the text in its cells. Typst measures a sample of long words in the active font,
 checks for usable breaks, and reserves space for those words and cell padding.
 Seminar distributes the remaining width several ways based on content length
-and keeps the candidate with the shortest measured table height. Score and date-only columns
+and keeps the candidate with the shortest measured table height. When the best widths are
+already close, Seminar prefers equal columns if they meet the same width
+constraints and render at the same height or less. Score and date-only columns
 stay compact, and date values stay on one line. If the width estimates cannot
 fit, Typst uses native automatic columns. The search compares a limited set
 of candidates, so unusually long tokens and wide tables can still need review.

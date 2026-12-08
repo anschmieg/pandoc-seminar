@@ -182,14 +182,25 @@ $endif$
     add-space(weights(col => calc.pow(col.peak, 2))),
     add-space(weights(col => if col.volume > 0 { 1 } else { 0 })),
   )
-  let best = table(columns: candidates.first(), ..cells)
+  let best-widths = candidates.first()
+  let best = table(columns: best-widths, ..cells)
   let height = measure(best, width: size.width).height
   for widths in candidates.slice(1) {
     let candidate = table(columns: widths, ..cells)
     let candidate-height = measure(candidate, width: size.width).height
     if candidate-height < height {
+      best-widths = widths
       best = candidate
       height = candidate-height
+    }
+  }
+
+  let equal-width = size.width / count
+  let near-equal = best-widths.all(width => calc.abs(width - equal-width) <= 0.12 * equal-width)
+  if near-equal and floors.all(width => width <= equal-width) and not profiles.any(col => col.compact) {
+    let equal = table(columns: (equal-width,) * count, ..cells)
+    if measure(equal, width: size.width).height <= height + 0.01pt {
+      return equal
     }
   }
   best
