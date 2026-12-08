@@ -17,6 +17,19 @@ From your own document directory, point Pandoc at the checkout:
 pandoc --data-dir="/path/to/pandoc-seminar" --defaults=seminar paper.md -o paper.pdf
 ```
 
+You can also pass the defaults file by its full path:
+
+```sh
+pandoc --defaults="/path/to/pandoc-seminar/defaults/seminar.yaml" paper.md -o paper.pdf
+```
+
+If `--defaults=seminar` reports `seminar: withBinaryFile: does not exist`,
+Pandoc could not find the named defaults file. Cloning the repository does
+not register it with Pandoc. Use either command above. If you installed
+Seminar through chezmoi, check the `User data directory` line in
+`pandoc --version`; you can point `--data-dir` to `$HOME/.pandoc` explicitly
+when Pandoc uses a different directory.
+
 The defaults load citeproc and the Lua filters for table widths and list
 placement. A plain Markdown file is enough. If you have citation data, use inline
 `references`, declare a bibliography in YAML, or pass
