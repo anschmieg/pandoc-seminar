@@ -1,30 +1,36 @@
 """Regression cases for deciding whether to keep a proposed page break."""
 
 import runpy
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-engine = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts" / "typst"))
+REPO = Path(__file__).resolve().parents[1]
+engine = runpy.run_path(str(REPO / "scripts" / "typst"))
 Layout = engine["Layout"]
 improves = engine["improves"]
 choose_breaks = engine["choose_breaks"]
 
 
-def layout(anchors, pages=8, opening=3):
+def layout(anchors, pages=8, opening=3, candidate=2, groups=None):
+    marked = [*anchors, (candidate, 0, "candidate", 1, 0)]
+    groups = groups or {}
     return Layout({
         "pages": {"physical": pages, "counter": pages},
         "anchors": [
             {
                 "key": {
                     "block": block,
-                    "row": row,
+                    "unit": unit,
+                    "group": groups.get((block, unit), unit),
                     "kind": kind,
-                    "opening": opening if block == 2 and kind == "heading" else 0,
+                    "opening": opening if kind == "candidate" else 0,
                 },
                 "position": {"page": page, "x": "72pt", "y": f"{y}pt"},
             }
-            for block, row, kind, page, y in anchors
+            for block, unit, kind, page, y in marked
         ],
     })
 
@@ -61,6 +67,33 @@ class PaginationTests(unittest.TestCase):
     def test_accepts_rejoining_at_table(self):
         self.assertTrue(improves(layout(BASE), layout(IMPROVED), 2, 3))
 
+    def test_accepts_a_table_that_fits_on_its_continuation_page(self):
+        before = [
+            (2, 0, "heading", 1, 620),
+            (3, 1, "start", 1, 650), (3, 1, "end", 1, 668),
+            (3, 1, "start", 2, 72), (3, 1, "end", 2, 90),
+            (3, 2, "start", 2, 105), (3, 2, "end", 2, 125),
+            *BASE[6:],
+        ]
+        after = [
+            (2, 0, "heading", 2, 72),
+            (3, 1, "start", 2, 105), (3, 1, "end", 2, 123),
+            (3, 2, "start", 2, 140), (3, 2, "end", 2, 160),
+            *BASE[6:],
+        ]
+        self.assertTrue(improves(layout(before), layout(after), 2, 3))
+
+    def test_accepts_a_split_block_without_a_heading(self):
+        before = [row for row in BASE if row[0] != 2]
+        after = [row for row in IMPROVED if row[0] != 2]
+        self.assertTrue(improves(layout(before, candidate=3), layout(after, candidate=3), 3, 3))
+
+    def test_cells_in_one_row_cannot_confirm_each_other(self):
+        before = [row for row in BASE if row[0] <= 5 and row[1] != 26]
+        after = [row for row in IMPROVED if row[0] <= 5 and row[1] != 26]
+        groups = {(5, 1): 1, (5, 2): 1}
+        self.assertFalse(improves(layout(before, groups=groups), layout(after, groups=groups), 2, 3))
+
     def test_rejects_an_extra_page(self):
         self.assertFalse(improves(layout(BASE), layout(IMPROVED, pages=9), 2, 3))
 
@@ -90,6 +123,17 @@ class PaginationTests(unittest.TestCase):
         with patch.dict(choose_breaks.__globals__, {"probe": probe}):
             self.assertEqual(choose_breaks("typst", "test.typ", []), [2])
         self.assertEqual([call.args[-1] for call in probe.call_args_list], [[], [2], [2, 6]])
+
+    @unittest.skipUnless(shutil.which("pandoc"), "Pandoc is required to exercise the Lua filter")
+    def test_cell_end_anchor_stays_before_explicit_trailing_break(self):
+        result = subprocess.run(
+            ["pandoc", f"--data-dir={REPO}", "--defaults=seminar", "-M", "seminar-pagination=true"],
+            input="| Head | Value |\n|---|---|\n| First<br> | Second |\n",
+            capture_output=True, text=True, check=True,
+        )
+        line = next(line for line in result.stdout.splitlines() if ">]First#box(" in line)
+        self.assertIn('kind: "end"', line)
+        self.assertTrue(line.endswith("]#linebreak()],"))
 
     def test_passes_layout_options_to_eval(self):
         self.assertEqual(

@@ -72,22 +72,36 @@ class Layout:
             raise ValueError("physical page count and page counter disagree")
         self.pages = pages["physical"]
         self.positions = {}
+        self.groups = {}
         self.openings = {}
+        block_pages = {}
         for item in data["anchors"]:
             key, position = item["key"], item["position"]
-            identifier = (key["block"], key["row"], key["kind"])
+            block, unit, kind = key["block"], key["unit"], key["kind"]
+            if kind == "candidate":
+                self.openings[block] = key["opening"]
+                continue
+            identifier = (block, unit, kind)
+            page = position["page"]
             self.positions.setdefault(identifier, []).append((
-                position["page"], points(position["x"]), points(position["y"]),
+                page, points(position["x"]), points(position["y"]),
             ))
-            if key["opening"]:
-                self.openings[key["block"]] = key["opening"]
+            self.groups[identifier] = (block, key["group"])
+            if kind in ("start", "end"):
+                block_pages.setdefault(block, set()).add(page)
         for positions in self.positions.values():
             positions.sort()
-        self.paragraphs = {
-            block: (self.page(block, "start"), self.page(block, "end"))
-            for block, row, kind in self.positions
-            if kind == "start" and (block, row, "end") in self.positions
+        self.spans = {
+            block: (min(pages), max(pages)) for block, pages in block_pages.items()
         }
+        self.splits = {}
+        for (block, unit, kind), starts in self.positions.items():
+            if kind != "start":
+                continue
+            ends = self.positions.get((block, unit, "end"), ())
+            if len(starts) != len(ends) or any(start[0] > end[0] for start, end in zip(starts, ends)):
+                raise ValueError("unpaired layout anchors")
+            self.splits[block, unit] = max(end[0] - start[0] for start, end in zip(starts, ends))
 
     def page(self, block, kind):
         positions = self.positions.get((block, 0, kind), ())
@@ -109,13 +123,14 @@ def matches(before, after):
     )
 
 
-def improves(current, trial, heading, opening):
+def improves(current, trial, candidate, opening):
     if trial.pages > current.pages:
         return False
 
-    original_end = current.paragraphs[opening][1]
-    moved_page = trial.page(heading, "heading")
-    if moved_page != original_end or trial.paragraphs.get(opening) != (moved_page, moved_page):
+    original_end = current.spans[opening][1]
+    if trial.spans.get(opening) != (original_end, original_end):
+        return False
+    if candidate != opening and trial.page(candidate, "heading") != original_end:
         return False
 
     keys = current.positions.keys() | trial.positions.keys()
@@ -123,30 +138,39 @@ def improves(current, trial, heading, opening):
         key: matches(current.positions.get(key, ()), trial.positions.get(key, ()))
         for key in keys
     }
-    if any(not same for key, same in unchanged.items() if key[0] < heading):
+    if any(not same for key, same in unchanged.items() if key[0] < candidate):
         return False
 
     # Find the point after which every remaining anchor matches. Bound the
     # distance to that point, then require confirmation from a second unit.
     def anchor_order(key):
-        block, row, kind = key
-        return block, row, kind == "end"
+        block, unit, kind = key
+        return block, unit, kind == "end"
 
-    last_changed = max(anchor_order(key) for key, same in unchanged.items() if not same)
+    last_changed = max(
+        (anchor_order(key) for key, same in unchanged.items() if not same),
+        default=None,
+    )
+    if last_changed is None:
+        return False
     deadline = original_end + LOOKAHEAD
     units = {
-        key[:2]
+        current.groups[key]
         for key, same in unchanged.items()
         if same and anchor_order(key) > last_changed and current.positions[key][0][0] <= deadline
     }
     if len(units) < 2:
         return False
 
-    for paragraph, (start, end) in current.paragraphs.items():
-        revised = trial.paragraphs.get(paragraph)
-        if not revised or None in (start, end, *revised):
-            return False
-        if revised[1] - revised[0] > end - start:
+    # Repeated headers have separate start/end pairs on each page. Check
+    # each pair's split distance as well as the span of whole blocks.
+    if trial.splits.keys() != current.splits.keys():
+        return False
+    if any(trial.splits[key] > split for key, split in current.splits.items()):
+        return False
+    for block, (start, end) in current.spans.items():
+        revised = trial.spans.get(block)
+        if not revised or revised[1] - revised[0] > end - start:
             return False
     return True
 
@@ -155,21 +179,21 @@ def choose_breaks(engine, source, options):
     current = probe(engine, source, options, [])
     accepted = []
     trials = 0
-    for heading, opening in sorted(current.openings.items()):
-        span = current.paragraphs.get(opening)
-        if not span or span[0] is None or span[1] != span[0] + 1:
+    for candidate, opening in sorted(current.openings.items()):
+        span = current.spans.get(opening)
+        if not span or span[1] != span[0] + 1:
             continue
-        if current.page(heading, "heading") != span[0]:
+        if candidate != opening and current.page(candidate, "heading") != span[0]:
             continue
         if trials == MAX_TRIALS:
             break
         trials += 1
         try:
-            trial = probe(engine, source, options, [*accepted, heading])
+            trial = probe(engine, source, options, [*accepted, candidate])
         except (ValueError, KeyError, TypeError, subprocess.CalledProcessError):
             continue
-        if improves(current, trial, heading, opening):
-            accepted.append(heading)
+        if improves(current, trial, candidate, opening):
+            accepted.append(candidate)
             current = trial
     return accepted
 
@@ -204,7 +228,7 @@ def main(args):
         print(f"Seminar pagination unavailable; using the original layout: {error}", file=sys.stderr)
     else:
         if breaks:
-            print(f"Seminar pagination improved {len(breaks)} heading break(s).", file=sys.stderr)
+            print(f"Seminar pagination improved {len(breaks)} page break(s).", file=sys.stderr)
             return subprocess.call([engine, "compile", *selection_input(breaks), *args[1:]])
     return subprocess.call(command)
 

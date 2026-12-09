@@ -66,9 +66,9 @@ Keep your own documents outside the checkout. To update a clone, run
 ## Optional pagination pass
 
 Run `scripts/seminar-paginate` from your document directory when you want
-Seminar to try avoiding a split in the opening paragraph after a top-level
-heading. It uses the Seminar defaults, accepts normal Pandoc arguments, and
-requires Python 3 and Typst 0.15 or newer.
+Seminar to try keeping split content together, with its heading when one
+immediately precedes it. It uses the Seminar defaults, accepts normal Pandoc
+arguments, and requires Python 3 and Typst 0.15 or newer.
 
 ```sh
 /path/to/pandoc-seminar/scripts/seminar-paginate paper.md -o paper.pdf
@@ -77,14 +77,19 @@ requires Python 3 and Typst 0.15 or newer.
 With the chezmoi checkout, the command is
 `"$HOME/.pandoc/templates/seminar/scripts/seminar-paginate"`.
 
-Seminar tries moving a heading and its opening paragraph to the following
-page. It keeps the move only when the paragraph fits there intact, no other
-tracked paragraph splits across more pages, and the total page count does
-not increase. Heading, paragraph and table-row positions must agree from a
+Seminar considers measurable top-level blocks that span two adjacent pages, including
+paragraphs, tables, lists, quotations, line blocks, and code. Headings at any
+level can move with the block that opens their section. Arbitrary raw Typst
+markup is left to Typst's normal page flow.
+
+Seminar keeps a move only when the block fits together on its continuation
+page, no other tracked block or text unit gains a page, and the total page
+count stays the same or decreases. The downstream anchors must agree from a
 point within two pages of the original split's continuation. At least two
-distinct elements must confirm the match inside that window. These anchors
-check where the layout resumes, with a tolerance of 0.1 pt. They do not
-compare every line or graphic.
+distinct units must confirm the match inside that window. Cells in the same
+row and copies of a repeated header count as one unit. Anchor positions are
+compared within 0.1 pt. This checks where the layout resumes without comparing
+every line or graphic.
 
 The pass considers up to 12 alternative breaks, working forward and checking
 each against the layout with any earlier accepted breaks. Typst exports one

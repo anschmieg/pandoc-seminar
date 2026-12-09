@@ -1,23 +1,91 @@
-local function anchor(block, row, kind, opening)
-  return pandoc.RawInline("typst", string.format(
-    '#[#metadata((block: %d, row: %d, kind: "%s", opening: %d))<seminar-pagination-anchor>]',
-    block, row, kind, opening or 0
-  ))
+local function marker(index, unit, group, kind, opening)
+  local content = string.format(
+    '#metadata((block: %d, unit: %d, group: %d, kind: "%s", opening: %d))<seminar-pagination-anchor>',
+    index, unit, group, kind, opening or 0
+  )
+  -- A trailing invisible node can attach to the next block. A zero-size
+  -- inline box keeps the end marker on the line it describes.
+  if kind == "end" then return "#box(width: 0pt, height: 0pt)[" .. content .. "]" end
+  return "#[" .. content .. "]"
 end
 
-local function mark_rows(rows, index, row_number)
-  for _, row in ipairs(rows) do
-    row_number = row_number + 1
-    -- Anchor the first textual cell, including headers repeated by Typst.
-    for _, cell in ipairs(row.cells) do
-      local first = cell.contents[1]
-      if first and (first.t == "Plain" or first.t == "Para") and #first.content > 0 then
-        first.content:insert(1, anchor(index, row_number, "row"))
-        break
+local function trailing_break(inline)
+  return inline.t == "Space" or inline.t == "SoftBreak" or inline.t == "LineBreak"
+    or (inline.t == "RawInline" and inline.format == "html"
+      and inline.text:lower():match("^<br%s*/?%s*>$") ~= nil)
+end
+
+local function mark_block(block, index)
+  local unit, group = 0, 0
+  local function mark_text(inlines, row_group)
+    local last = #inlines
+    while last > 0 and trailing_break(inlines[last]) do last = last - 1 end
+    if last == 0 then return end
+    unit = unit + 1
+    if row_group == nil then group = group + 1 end
+    local current_group = row_group or group
+    inlines:insert(last + 1, pandoc.RawInline("typst", marker(index, unit, current_group, "end")))
+    inlines:insert(1, pandoc.RawInline("typst", marker(index, unit, current_group, "start")))
+  end
+  local function mark_text_blocks(blocks, row_group)
+    local function textual(item)
+      mark_text(item.content, row_group)
+      return item, false
+    end
+    return blocks:walk({traverse = "topdown", Plain = textual, Para = textual})
+  end
+  local function textual(item)
+    mark_text(item.content)
+    return item, false
+  end
+  local function mark_table(tbl)
+    tbl.caption.long = mark_text_blocks(tbl.caption.long)
+    local function mark_rows(rows)
+      for _, row in ipairs(rows) do
+        group = group + 1
+        local row_group = group
+        for _, cell in ipairs(row.cells) do
+          cell.contents = mark_text_blocks(cell.contents, row_group)
+        end
       end
     end
+    mark_rows(tbl.head.rows)
+    for _, body in ipairs(tbl.bodies) do
+      mark_rows(body.head)
+      mark_rows(body.body)
+    end
+    mark_rows(tbl.foot.rows)
+    return tbl, false
   end
-  return row_number
+  local function mark_code(code)
+    unit = unit + 1
+    group = group + 1
+    local before = string.format([[
+#[
+#show raw.line: it => {
+  if it.number == 1 [%s]
+  it
+  if it.number == it.count [%s]
+}
+]], marker(index, unit, group, "start"), marker(index, unit, group, "end"))
+    return {pandoc.RawBlock("typst", before), code, pandoc.RawBlock("typst", "]")}, false
+  end
+
+  -- A Blocks walk also visits the root block. Only inspect Pandoc's
+  -- structured content: arbitrary raw markup may manage its own page flow.
+  local blocks = pandoc.Blocks({block}):walk({
+    traverse = "topdown",
+    Plain = textual,
+    Para = textual,
+    Header = textual,
+    Table = mark_table,
+    CodeBlock = mark_code,
+    LineBlock = function(lines)
+      for _, line in ipairs(lines.content) do mark_text(line) end
+      return lines, false
+    end,
+  })
+  return blocks, unit > 0
 end
 
 function Pandoc(doc)
@@ -25,38 +93,41 @@ function Pandoc(doc)
     return doc
   end
 
-  local blocks = pandoc.Blocks({})
+  local marked, tracked, openings, claimed = {}, {}, {}, {}
   for index, block in ipairs(doc.blocks) do
     if block.t == "Header" then
-      local opening = 0
-      if block.level == 1 then
-        local next_index = index + 1
-        local following = doc.blocks[next_index]
-        while following and following.t == "Header" and following.level > block.level do
-          next_index = next_index + 1
-          following = doc.blocks[next_index]
-        end
-        if following and following.t == "Para" then
-          opening = next_index
-          blocks:insert(pandoc.RawBlock("typst", string.format(
-            '#if sys.inputs.at("seminar-breaks", default: "").split(",").contains("%d") { pagebreak(weak: true) }',
-            index
-          )))
-        end
-      end
-      block.content:insert(1, anchor(index, 0, "heading", opening))
-    elseif block.t == "Para" then
-      block.content:insert(1, anchor(index, 0, "start"))
-      block.content:insert(anchor(index, 0, "end"))
-    elseif block.t == "Table" then
-      local row = mark_rows(block.head.rows, index, 0)
-      for _, body in ipairs(block.bodies) do
-        row = mark_rows(body.head, index, row)
-        row = mark_rows(body.body, index, row)
-      end
-      mark_rows(block.foot.rows, index, row)
+      block.content:insert(1, pandoc.RawInline("typst", marker(index, 0, 0, "heading")))
+      marked[index] = {block}
+    else
+      marked[index], tracked[index] = mark_block(block, index)
     end
-    blocks:insert(block)
+  end
+  for index, block in ipairs(doc.blocks) do
+    if block.t == "Header" then
+      local next_index = index + 1
+      local following = doc.blocks[next_index]
+      while following and following.t == "Header" and following.level > block.level do
+        next_index = next_index + 1
+        following = doc.blocks[next_index]
+      end
+      if tracked[next_index] and not claimed[next_index] then
+        openings[index], claimed[next_index] = next_index, true
+      end
+    elseif tracked[index] and not claimed[index] then
+      openings[index] = index
+    end
+  end
+
+  local blocks = pandoc.Blocks({})
+  for index, contents in ipairs(marked) do
+    local opening = openings[index]
+    if opening then
+      blocks:insert(pandoc.RawBlock("typst", string.format(
+        '%s\n#if sys.inputs.at("seminar-breaks", default: "").split(",").contains("%d") { pagebreak(weak: true) }',
+        marker(index, 0, 0, "candidate", opening), index
+      )))
+    end
+    blocks:extend(contents)
   end
   doc.blocks = blocks
   return doc
