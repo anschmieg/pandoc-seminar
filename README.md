@@ -288,8 +288,9 @@ The sample enables `toc: true` along with both optional lists for comparison. Th
 
 Seminar defaults to English title case for headings, contents entries, and
 the cover title. For German documents, set `lang: de-DE` (or `lang: de`).
-Seminar then preserves the capitalization in your Markdown, including German
-nouns and lowercase conjunctions and adjectives.
+Seminar capitalizes the first letter of each heading, contents entry, and
+cover title. Later letters keep their Markdown capitalization, including
+German nouns and lowercase conjunctions and adjectives.
 
 You can also set `language: de` or `language: en` in the frontmatter.
 When both fields are present, `language` chooses the heading style and

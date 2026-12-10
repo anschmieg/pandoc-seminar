@@ -274,9 +274,22 @@ $endif$
   }
   result + value.slice(cursor)
 }
-#let academic-title-content(body) = if academic-language == "de" {
-  body
-} else [
+#let academic-title-first-letter = state("seminar-title-first-letter", true)
+#let academic-title-content(body) = if academic-language == "de" [
+  #academic-title-first-letter.update(true)
+  // A heading can contain several text runs, for example around emphasis.
+  #show regex("\\p{L}.*"): it => context {
+    let first = academic-title-first-letter.get()
+    academic-title-first-letter.update(false)
+    if first {
+      let letter = it.text.first()
+      upper(letter) + it.text.slice(letter.len())
+    } else {
+      it
+    }
+  }
+  #body
+] else [
   #show regex(".+"): it => academic-title-case(it.text)
   #body
 ]
