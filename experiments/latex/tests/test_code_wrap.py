@@ -15,7 +15,14 @@ class CodeWrapTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as scratch:
             folder = Path(scratch)
             source = folder / "code.md"
-            source.write_text(f"```\n{line}\n```\n\n```python\n# {line}\n```\n")
+            source.write_text(
+                f"```\n{line}\n```\n\n```python\n# {line}\n```\n\n"
+                "1. First item marker.\n\n"
+                f"    ```\n    {line}\n    ```\n\n"
+                "    Continuation marker.\n\n"
+                "2. Second item marker.\n",
+                encoding="utf-8",
+            )
             output = folder / "code.pdf"
             result = subprocess.run(
                 [str(EXPORT), str(source), "-o", str(output)],
@@ -23,8 +30,13 @@ class CodeWrapTest(unittest.TestCase):
             )
             self.assertNotIn("Overfull", result.stderr)
             text = subprocess.check_output(["pdftotext", "-layout", str(output), "-"], text=True)
-            self.assertEqual(text.count("START"), 2)
-            self.assertEqual(text.count("ENDMARK"), 2)
+            self.assertEqual(text.count("START"), 3)
+            self.assertEqual(text.count("ENDMARK"), 3)
+            self.assertRegex(text, r"1\.\s+First item marker\.")
+            self.assertRegex(text, r"2\.\s+Second item marker\.")
+            self.assertLess(text.index("First item marker."), text.rindex("START"))
+            self.assertLess(text.rindex("ENDMARK"), text.index("Continuation marker."))
+            self.assertLess(text.index("Continuation marker."), text.index("Second item marker."))
 
 
 if __name__ == "__main__":

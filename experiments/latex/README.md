@@ -1223,3 +1223,51 @@ long inline identifier be presented as displayed code in the static
 fixture while preserving its surrounding prose? Check the separate
 bounded-cell cases with native widths before making a broader change
 to column allocation.
+
+## Displaying the remaining Results expression
+
+Traced the remaining 26.13 pt warning to a multi-call code expression
+in an ordered list item. A local Markdown variant puts just that
+expression in an indented fenced block within the same item. The
+frontmatter, list numbering, ordered prose and code tokens, and 78
+other top-level blocks match the prepared control. The blank lines
+required by the fence make the list loose, adding ordinary paragraph
+spacing within it. This change is source preparation for the fixture.
+The exporter and the original corpus inputs are untouched.
+
+| Prepared Results input | Seminar | Native Pandoc/Tectonic | Optimized Typst |
+| --- | --- | --- | --- |
+| Inline expression | 14 pages, one landscape, 26.13 pt warning | 12 portrait pages, 26.13 pt warning for the expression | 12 portrait pages, full expression present |
+| Displayed expression | 14 pages, one landscape, no overfull boxes | 12 portrait pages, 126.29 pt displayed-code warning and the expression clipped | 12 portrait pages, full expression present |
+
+The native controls used A4, 25.4 mm margins and 11 pt Libertinus
+Serif. Adding the same standard `fvextra` display-wrap settings
+already used by Seminar removed the new native displayed-code warning.
+The Seminar PDF contains the entire expression on page 6 in both
+layouts. Its furthest word box in the right margin moved from 27.2 pt
+past the text margin to within 2 pt. The test for wrapping displayed
+code now checks that a fenced block inside a numbered item retains
+its final marker, the item's continuation, and the next item.
+
+The repaired thesis, Methodology, displayed-code Methodology control,
+and economics paper gave the same width diagnostics as the preceding
+audit. The economics native and Seminar cell warnings remain identical.
+They concern bounded cells and did not benefit from changing code
+presentation. The audit gives no new basis for automatic column
+redistribution.
+
+Four interleaved runs gave the same 1.449 s median for the inline and
+displayed Results variants. On the original lesson plan optimized
+Typst took 1.395 s against 0.731 s with its optimizer disabled, or
+1.91× against the 2.1× limit. The public example and the lesson plan
+matched the previously reviewed text positions. The matched LaTeX
+control used 21 pages and optimized Typst used 23, with six landscape
+pages each, all three placements, repeated headers and the same
+typography as their respective controls. The profile-free LaTeX
+version still uses 23 pages and eight landscape pages, with the short
+table in landscape. All 37 tests passed.
+
+Keep Typst as the production default. Next question. Identify the
+remaining thesis prose overflow in a minimal native case and check
+whether its source markup is responsible before changing typography.
+Keep the explicit-width table warnings in a separate comparison.
