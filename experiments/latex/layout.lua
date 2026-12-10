@@ -492,16 +492,46 @@ local function measured_tall_row(tbl)
   return tabular, alternate
 end
 
-function Pandoc(doc)
+local function read_profile()
   local profile_path = os.getenv("SEMINAR_LATEX_PROFILE")
-  local profile = profile_path and dofile(profile_path) or {}
+  if not profile_path or profile_path == "" then return {} end
+  local file = assert(io.open(profile_path, "r"))
+  local contents = file:read("*a")
+  file:close()
+  local profile = pandoc.json.decode(contents)
+  assert(profile ~= nil, "invalid JSON layout profile " .. profile_path)
+  assert(type(profile) == "table", "layout profile must be an object keyed by table ordinal")
+  for index, spec in pairs(profile) do
+    assert(type(index) == "string" and index:match("^[1-9]%d*$") and type(spec) == "table",
+      "layout profile entries must be objects keyed by positive table ordinal")
+    assert(spec.landscape == nil or type(spec.landscape) == "boolean",
+      "landscape must be a boolean in table " .. index)
+    for _, key in ipairs({"lead", "reserve_pt"}) do
+      local value = spec[key]
+      assert(value == nil or (type(value) == "number" and value >= 0 and value % 1 == 0),
+        key .. " must be a nonnegative integer in table " .. index)
+    end
+    if spec.widths ~= nil then
+      assert(type(spec.widths) == "table" and #spec.widths > 0,
+        "widths must be a nonempty array in table " .. index)
+      for _, width in ipairs(spec.widths) do
+        assert(type(width) == "number" and width > 0 and width < math.huge,
+          "widths must be finite and positive in table " .. index)
+      end
+    end
+  end
+  return profile
+end
+
+function Pandoc(doc)
+  local profile = read_profile()
   local tables, starts, ordinal = {}, {}, 0
   for index, block in ipairs(doc.blocks) do
     if block.t == "Div" then
       fit_section_tables(block)
     elseif block.t == "Table" then
       ordinal = ordinal + 1
-      local spec = profile[ordinal] or {}
+      local spec = profile[tostring(ordinal)] or {}
       if spec.landscape == nil and not spec.reserve_pt then
         spec.landscape = prefers_landscape(block, spec.widths)
       end

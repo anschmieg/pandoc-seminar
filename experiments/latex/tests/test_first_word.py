@@ -22,8 +22,8 @@ class FirstWordTest(unittest.TestCase):
                 "| Internationalization | The explanation is short. |\n",
                 encoding="utf-8",
             )
-            profile = folder / "widths.lua"
-            profile.write_text("return {{widths={8,92}}}\n", encoding="utf-8")
+            profile = folder / "widths.json"
+            profile.write_text('{"1":{"widths":[8,92]}}\n', encoding="utf-8")
             env = os.environ | {"SEMINAR_LATEX_PROFILE": str(profile)}
             pdf = folder / "table.pdf"
             args = [str(EXPORT), str(source), "-o", str(pdf)]

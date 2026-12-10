@@ -14,16 +14,17 @@ LaTeX behavior wherever those checks pass.
 
 ```sh
 poc=/Users/adrian/Projects/pandoc-seminar-latex-poc/experiments/latex
-SEMINAR_LATEX_PROFILE="$poc/comparison-profile.lua" \
+SEMINAR_LATEX_PROFILE="$poc/comparison-profile.json" \
   "$poc/export" "$source" -o "$scratch/latex.pdf"
 pandoc --defaults=seminar "$source" -o "$scratch/typst.pdf"
 ```
 
-The optional profile is a **trusted local Lua file** keyed by top-level table
+The optional profile is a JSON object keyed by top-level table
 ordinal. It supplies relative width weights, explicit landscape sections, the
 number of preceding blocks to move into each landscape section, and a
 table-specific space reservation in TeX points. The comparison profile contains
 layout settings only and is specific to the table order used in the benchmark.
+The exporter parses the JSON as data.
 Without a profile, the exporter estimates which tables benefit from landscape
 and uses Pandoc's column allocations as the starting point for automatic
 compact-column sizing.
@@ -746,3 +747,17 @@ profile-free solution that can preserve appropriate portrait and
 landscape choices on the regression layout and clear meaningful corpus
 failures without author-specific width profiles. All private fixtures and
 benchmark outputs stay local.
+
+## Data-only comparison profile
+
+The benchmark profile now uses JSON. The keys are quoted top-level table
+ordinals. Existing scratch Lua profiles must be converted to JSON before
+use with the prototype. The exporter rejects Lua input and invalid width
+values instead of executing a profile.
+
+On the local lesson plan, the Lua and JSON controls produced byte-identical
+standalone TeX. The profile-free TeX was also byte-identical across the
+change. The JSON control rendered at 21 pages and six landscape pages;
+the automatic export remained 26 pages and eleven landscape pages. The
+public example compiled without a profile. No layout defaults or migration
+criteria changed.
