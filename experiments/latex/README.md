@@ -1175,3 +1175,51 @@ code cases against native line-breaking options on the normalized inputs,
 and compare the genuinely bounded table failures separately. The source
 preparation leaves exporter defaults and the original corpus inputs
 intact.
+
+## Optional argument breaks in inline code
+
+Native Pandoc/Tectonic at matched geometry reproduced the 57.60 pt
+Methodology warning and three warnings in the prepared Results chapter.
+They occur in prose paragraphs containing inline function calls. A
+space-only control did not fix the Methodology case. Permitting ordinary
+TeX breaks after opening parentheses and commas cleared it and two
+Results warnings. Splitting at underscores also cleared the last
+Results warning in a scratch control. The default keeps identifiers
+intact. The [fvextra inline break options](https://ctan.org/pkg/fvextra)
+support a similar punctuation strategy for verbatim commands.
+
+The LaTeX exporter now gives TeX optional breaks at those two
+delimiters in ordinary inline code. Each piece still goes through
+Pandoc's LaTeX writer, preserving the literal characters and their
+formatting. Headings, captions, table cells, linked code, footnotes,
+and attributed code use the existing path. The synthetic control
+reproduces visible overflow with a long call and verifies that the
+new path keeps every argument. It also checks that a short identifier
+and code in headings, cells, and links keep their native markup.
+
+Methodology remained six portrait pages and cleared its margin
+overflow. Prepared Results remained 14 pages with one landscape
+page. Text in the right margin dropped from three pages to one, with
+a 26.13 pt warning remaining. The same optional breaks removed the
+same diagnostics in the native control. The untreated Quarto inputs
+still require fence preparation. The public example and six other
+corpus inputs kept identical text positions and page breaks.
+
+Four interleaved runs on the same prepared Results input gave median
+LaTeX export times of 1.670 s for the control and 1.571 s with optional
+breaks. Typst's lesson-plan medians were 1.550 s optimized and 0.893 s
+with pagination optimization disabled, or 1.74× against the 2.1× limit.
+No rerun or caching settings changed.
+
+The original lesson plan matched the previously reviewed text and word
+positions in both LaTeX modes and optimized Typst. Profile-free LaTeX
+used 23 pages and eight landscape pages. The matched control used 21
+pages and optimized Typst used 23, both with six landscape pages and all
+three placements, repeated headers, and no substantial word-box overlap.
+The short table still rotates in profile-free LaTeX. All 37 tests passed.
+
+Keep Typst as the production default. Next question. Can the remaining
+long inline identifier be presented as displayed code in the static
+fixture while preserving its surrounding prose? Check the separate
+bounded-cell cases with native widths before making a broader change
+to column allocation.
