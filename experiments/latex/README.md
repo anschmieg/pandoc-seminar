@@ -1702,3 +1702,48 @@ A nearby heading and lead-in can still stay on the previous page
 when the reserved table moves. Next, check whether a supported
 native mechanism can keep a short portrait table with its immediate
 lead-in without moving unrelated prose.
+
+## Test portrait-table lead-ins at the page boundary
+
+Stock Pandoc 3.14 and Tectonic reproduced the separated heading and
+short captioned table at the same A4 geometry and font size. The
+`samepage` environment and a `\nopagebreak` before the table did
+not change the break. Wrapping the heading and longtable together
+in a minipage added a page and produced a roughly 31.5 pt vertical
+overflow during output. There was no cell overflow in the regular
+fixture. [TeX FAQ on page breaks](https://texfaq.org/FAQ-nopagebrk)
+
+A fixed 12-baseline `\Needspace` before the heading kept the group
+together in the six-row fixture. It also moved a one-row group
+that already fit on page 1. A scratch trial boxed just the heading
+and lead-in and measured them together with the actual table. It
+kept the boundary group together, moved the table's first row by
+5.3 pt in a roomy control, and changed chapter pagination in the
+book-class fixture. These trials stay outside the exporter. The new
+regression protects the fitting case, including the numbered
+heading, lead-in, caption, row, cross-reference and list page number.
+It passed with both Pandoc 3.13 and 3.14.
+
+The manifest inputs had no top-level captioned table of six rows or
+fewer immediately after a heading or its short lead-in. The public
+example has a short captioned table elsewhere. This leaves the
+heading/table split as a synthetic limitation in the tested corpus.
+The public example, both thesis versions, the static LISS cases and
+two other academic inputs retained their page counts, word boxes and
+width diagnostics. All 47 tests passed.
+
+Fresh lesson-plan exports kept the three placements and repeat
+headers. The checked LaTeX pages were raster-identical to the prior
+revision, with no substantial word-box overlap or out-of-page text.
+Profile-free LaTeX used 22 pages and seven landscape pages. At matched
+orientation, LaTeX used 21 pages and optimized Typst used 23, with
+six landscape pages each. LaTeX rotates the A4 page box and Typst
+uses a landscape A4 page box. Four interleaved runs gave a 1.459 s
+LaTeX median and Typst medians of 1.429 s optimized and 0.759 s
+without optimization, or 1.88× against the 2.1× limit.
+
+Next, review the profile-free Pandoc 3.14 candidate across the
+representative corpus for migration readiness. Identify which
+remaining overflows, placement differences or compatibility issues
+are materially visible in the academic exports, and distinguish
+them from limitations seen only in synthetic fixtures.

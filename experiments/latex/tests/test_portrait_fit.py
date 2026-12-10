@@ -44,6 +44,44 @@ def identifier_fixture(length):
 
 
 class PortraitFitTest(unittest.TestCase):
+    def test_captioned_table_and_lead_in_use_space_that_already_fits(self):
+        source = r"""---
+toc: true
+numbersections: true
+list-of-tables: true
+---
+
+See \autoref{tbl-compact} and the heading on page \pageref{table-scope}.
+
+Opening text.
+
+```{=latex}
+\vspace*{.68\textheight}
+```
+
+# Table scope {#table-scope}
+
+The table reports the observations.
+
+| Group | Observation |
+|---|---|
+| Record01 | Measurement accepted. |
+
+: Compact caption {#tbl-compact}
+
+Closing text.
+"""
+        landscape, text, log = export(source)
+        first_page = text.split("\f", 1)[0]
+        self.assertFalse(landscape[0])
+        self.assertRegex(first_page, r"(?m)^\s*1\s+Table scope\s*$")
+        self.assertIn("The table reports the observations.", first_page)
+        self.assertIn("Table 1: Compact caption", first_page)
+        self.assertIn("Record01", first_page)
+        self.assertIn("See Table 1 and the heading on page 1.", " ".join(first_page.split()))
+        self.assertRegex(text, r"1\s+Compact caption\s+(?:\.\s+)+1\b")
+        self.assertNotIn("Overfull", log)
+
     def test_short_captioned_table_stays_whole_near_a_page_boundary(self):
         rows = "".join(f"| Record{index} | Measurement accepted. |\n" for index in range(1, 7))
         source = (
