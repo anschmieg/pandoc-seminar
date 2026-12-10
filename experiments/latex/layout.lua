@@ -204,24 +204,77 @@ local function lead_start(blocks, index)
   return index
 end
 
+local function split_paragraph(paragraph, limit)
+  local inlines, pieces = paragraph.content, pandoc.Blocks({})
+  local wrapper = inlines[1]
+  if #inlines == 1 and (wrapper.t == "Strong" or wrapper.t == "Emph") then
+    local inner = split_paragraph(pandoc[paragraph.t](wrapper.content), limit)
+    if not inner then return end
+    for _, piece in ipairs(inner) do
+      piece.content = {pandoc[wrapper.t](piece.content)}
+    end
+    return inner
+  end
+  local first = 1
+  while first <= #inlines do
+    local last, sentence, size = nil, nil, 0
+    local stop = #inlines
+    for index = first, #inlines do
+      local inline = inlines[index]
+      if (inline.t == "Space" or inline.t == "SoftBreak") and index > first then
+        last = index
+        local previous = inlines[index - 1]
+        if size >= 0.7 * limit and previous.t == "Str" and previous.text:match("[.!?]$") then
+          sentence = index
+        end
+      end
+      local text = pandoc.utils.stringify(inline)
+      size = size + ((inline.t == "Space" or inline.t == "SoftBreak") and 1
+        or (utf8.len(text) or #text))
+      if size > limit then
+        -- Keep inline elements intact. Prefer a sentence ending near the cut.
+        local boundary = sentence or last
+        if not boundary then return end
+        stop = boundary - 1
+        break
+      end
+    end
+    local content = pandoc.Inlines({})
+    for index = first, stop do content:insert(inlines[index]) end
+    pieces:insert(pandoc[paragraph.t](content))
+    first = stop + 2
+  end
+  return pieces
+end
+
 local function paragraph_chunks(row, colspecs, width, page_height)
   local chunks, tallest, continuations = {}, 0, 0
   for column, cell in ipairs(row.cells) do
     local fraction = colspecs[column][2]
     if type(fraction) ~= "number" or fraction <= 0 then return end
     local parts, height, total = {pandoc.Blocks({})}, 0, 0
-    for _, paragraph in ipairs(cell.contents) do
-      if paragraph.t ~= "Plain" and paragraph.t ~= "Para" then return end
+    local chars_per_line = fraction * width / 5.5
+    local function estimate_height(paragraph)
       local text = pandoc.utils.stringify(paragraph)
       local length = utf8.len(text) or #text
-      local estimate = 14 * math.max(1, math.ceil(5.5 * length / (fraction * width))) + 4
-      -- This pass only splits at existing paragraph boundaries.
-      if estimate >= page_height then return end
-      if height > 0 and height + estimate > 0.65 * page_height then
-        parts[#parts + 1], height = pandoc.Blocks({}), 0
+      return 14 * math.max(1, math.ceil(length / chars_per_line)) + 4
+    end
+    for _, paragraph in ipairs(cell.contents) do
+      if paragraph.t ~= "Plain" and paragraph.t ~= "Para" then return end
+      local pieces = {paragraph}
+      if estimate_height(paragraph) >= page_height then
+        local limit = math.floor((0.65 * page_height - 4) / 14) * chars_per_line
+        pieces = split_paragraph(paragraph, limit)
+        if not pieces then return end
       end
-      parts[#parts]:insert(paragraph)
-      height, total = height + estimate, total + estimate
+      for _, piece in ipairs(pieces) do
+        local estimate = estimate_height(piece)
+        if height > 0 and height + estimate > 0.65 * page_height then
+          parts[#parts + 1], height = pandoc.Blocks({}), 0
+        end
+        parts[#parts]:insert(piece)
+        height, total = height + estimate, total + estimate
+      end
     end
     chunks[column] = parts
     tallest = math.max(tallest, total)

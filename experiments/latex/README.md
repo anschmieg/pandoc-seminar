@@ -212,6 +212,26 @@ updated LaTeX, 1.290 s for the previous filter, 1.585 s for optimized Typst,
 and 0.815 s for Typst without optimization. Typst overhead was 1.94×, within
 the 2.1× limit.
 
-Next question. Can we handle a single paragraph taller than a page while
-preserving text and inline formatting? The current pass needs paragraph
-boundaries, and profile-free column sizing also remains open.
+## Tall rows with a single oversized paragraph
+
+The row splitter now falls back to breaks at existing spaces when one
+paragraph is estimated to exceed a page. It prefers a sentence end near the
+cut, keeps inline nodes whole, and reapplies emphasis or bold when either
+style surrounds the entire paragraph. Unbreakable inline nodes, such as a
+single enormous code span, still require another fallback.
+
+The plain and fully italicized synthetic paragraphs each retained all 20
+markers and 160 sentences in order, followed by the next row. Both repeated
+the table header on every continuation page. The previous renderer showed
+nine markers and 65 complete sentences in the plain fixture. Neither new
+fixture had overfull boxes. The public example also compiled.
+
+The local lesson plan matched the previous LaTeX layout and passed all three
+placement checks. LaTeX retained 21 pages and six landscape pages and the
+matched Typst export had 23 pages and the same six landscape pages. Four
+alternating runs gave medians of 1.390 s for updated LaTeX, 1.350 s for the
+previous filter, 1.590 s for optimized Typst, and 0.850 s for Typst without
+optimization. The Typst overhead was 1.87×, within 2.1×.
+
+Next question. Can content-aware column sizing for prose-heavy tables replace
+the comparison weights without unnecessary landscape pages or overflow?
