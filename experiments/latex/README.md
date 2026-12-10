@@ -647,3 +647,35 @@ Next question. The methodology fixture still has a long monospaced sequence
 outside a displayed code block. Check whether it is genuinely inline code
 or raw markup, and compare native line breaking in a minimal fixture before
 considering any change to inline prose typography.
+
+## Static Quarto fence normalization
+
+The methodology fixture had two remaining overfull paragraphs after
+displayed code wrapping. One was code rendered as prose with a literal
+closing fence. Plain Pandoc Markdown did not recognize the original Quarto
+chunk openers. In a separate local fixture derived from the original
+source, normalized the three language fences to Pandoc class syntax,
+added blank lines around them, and applied the previous malformed-math
+cleanup. The corpus manifest now prefers that fixture and retains paths
+to the original Quarto file and previous copy.
+
+The normalized fixture exposes three code blocks instead of one, restores
+a fifth table and two valid math nodes, and removes the 28.44 pt overflow
+from code rendered as prose. No Quarto code was executed. It still renders
+in six pages, with one 57.60 pt warning associated with bold inline code.
+Plain Pandoc/Tectonic reproduces that warning after normalization. Scratch
+controls adding breaks at inline code spaces, using ordinary spaces, and
+allowing emergency stretch did not remove it. The missing bibliography
+entry also remains. The exporter was not changed.
+
+The public example compiled and the local lesson plan passed the matrix,
+sequence heading, and short-table checks. With matched landscape choices,
+LaTeX retained 21 pages and six landscape pages and optimized Typst had
+23 pages with the same six landscape pages. There was no exporter change
+to benchmark in this run.
+
+Next question. Isolate the bold inline-code sequence in a synthetic
+paragraph and test whether a standard LaTeX inline verbatim command
+preserves the literal code and formatting while avoiding the overflow.
+If a native treatment does not generalize, prefer presenting longer
+examples as display code during source preparation.
