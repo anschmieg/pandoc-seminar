@@ -25,9 +25,10 @@ number of preceding blocks to move into each landscape section, and a
 table-specific space reservation in TeX points. The comparison profile contains
 layout settings only and is specific to the table order used in the benchmark.
 The exporter parses the JSON as data.
-Without a profile, the exporter estimates which tables benefit from landscape
-and uses Pandoc's column allocations as the starting point for automatic
-compact-column sizing. For simple fixed-width tables, TeX can select a shorter
+Without a profile, the exporter estimates which tables benefit from landscape.
+It checks short candidates with TeX before rotating them. It uses Pandoc's
+column allocations as the starting point for compact-column sizing.
+For simple fixed-width tables, TeX can select a shorter
 allocation after measuring the current widths and alternatives. It retains a
 current layout that fits on one page without cell overflow.
 Longtable handles repeated headers and breaks between rows.
@@ -1316,3 +1317,46 @@ backend-specific preparation. The recurring experiment was paused.
 If the work resumes, the next question is whether measured portrait
 fit can keep a short table in portrait while rejecting the known
 cell-overflow case.
+
+## Overflow-checked portrait placement for short tables
+
+When the existing rule would rotate a simple short table, the
+profile-free exporter now measures its portrait layout before placing
+the lead-in. It reuses TeX's cell-overflow check and the existing
+short-table height limit. A clean fit stays portrait and TeX reserves
+the measured space before the native longtable. The outer width check
+honors TeX's normal rounding tolerance. The individual line checks
+still reject cell overflow.
+
+The synthetic narrow-cell fixture keeps a clean table and its lead-in
+on one portrait page. A version with a wider identifier stays in
+landscape and has no overfull boxes. Forcing that version to portrait
+reproduces the overflow. The fixture also exercises a fractional
+column preamble whose native rounding adds about 0.006 pt to the
+outer width.
+
+The original lesson plan went from 23 pages and eight landscape pages
+to 22 pages and seven landscape pages. The matrix heading and scoring
+key remain on page 3. The sequence heading stays with its table on
+page 13, the headers repeat, and both duration phrases stay together.
+The short table is whole on portrait page 21. TeX reported no overfull
+boxes and the PDF check found no substantial word-box overlap or
+out-of-page text. The matched LaTeX control and optimized Typst still
+use 21 and 23 pages respectively with six landscape pages each. The
+profile-free export still rotates one additional table.
+
+Four interleaved runs gave medians of 1.467 s for the LaTeX control
+and 1.475 s with the portrait probe. Optimized Typst took 1.490 s
+against 0.778 s without optimization, or 1.92× against the 2.1×
+limit. The public example, repaired thesis, static Methodology,
+Results variants, economics paper and technology report kept their
+prior word positions. All 40 tests passed.
+
+LaTeX is the migration target. Continue verifying its profile-free
+defaults on varied academic inputs, using native TeX behavior and
+source preparation where appropriate. A migration recommendation
+should cover ordinary text, figures, references and lists as well as
+wide tables. Production continues to use Typst while this work proceeds.
+The next layout question is whether the remaining extra break for a
+landscape section stems from orientation or surrounding flow, and
+whether a representative second case reproduces the problem.

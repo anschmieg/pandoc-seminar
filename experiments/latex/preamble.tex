@@ -52,13 +52,14 @@
     \SeminarTallRowtrue
   \fi
 }
+% Keep short tables together without moving a near-page-sized table.
+\newcommand{\SeminarShortTableLimit}{.6\textheight}
 \newcommand{\SeminarReserveTable}[1]{%
   \par
   \sbox{\SeminarTableBox}{\SeminarTableParagraphs#1}%
   \begingroup
   \dimen0=\dimexpr\ht\SeminarTableBox+\dp\SeminarTableBox+\LTpre+\LTpost\relax
-  % Keep short tables together without moving a near-page-sized table.
-  \ifdim\dimen0<.6\textheight
+  \ifdim\dimen0<\SeminarShortTableLimit
     \Needspace{\dimen0}%
   \fi
   \endgroup
@@ -75,6 +76,7 @@
 \newcount\SeminarWidthHeight
 \newcount\SeminarWidthBestHeight
 \newcount\SeminarWidthChoice
+\newdimen\SeminarWidthAllowance
 % The copied vertical list contains line boxes and interline spacing.
 \newcommand{\SeminarWidthScanLines}{%
   \ifnum\lastnodetype=-1\else
@@ -105,7 +107,7 @@
     \begingroup
       \hbadness=10000 \vbadness=10000 \hfuzz=\maxdimen
       \sbox{\SeminarTableBox}{\SeminarTableParagraphs#2}%
-      \ifdim\wd\SeminarTableBox>\linewidth
+      \ifdim\wd\SeminarTableBox>\dimexpr\linewidth+\SeminarWidthAllowance\relax
         \global\SeminarWidthOverflowtrue
       \fi
       % A multipage table can exceed the range of a TeX dimension.
@@ -129,4 +131,20 @@
 }
 \newcommand{\SeminarWidthReset}{%
   \par\SeminarWidthDonefalse\SeminarWidthChoice=0\relax\SeminarWidthBestHeight=2147483647\relax
+}
+
+\newif\ifSeminarPortrait
+\newdimen\SeminarPortraitSpace
+\newcommand{\SeminarTryPortrait}[1]{%
+  \SeminarWidthReset
+  % Use TeX's normal rounding tolerance on the outer alignment only.
+  {\SeminarWidthAllowance=\hfuzz\relax
+   \SeminarWidthMeasure{0}{#1}}%
+  \SeminarPortraitfalse
+  \ifSeminarWidthDone
+    \SeminarPortraitSpace=\dimexpr\SeminarWidthBestHeight sp*64+\LTpre+\LTpost\relax
+    \ifdim\SeminarPortraitSpace<\SeminarShortTableLimit
+      \SeminarPortraittrue
+    \fi
+  \fi
 }

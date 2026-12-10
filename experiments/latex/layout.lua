@@ -419,8 +419,12 @@ local function measurement_tabular(tbl)
   return "\\begin{tabular}" .. head .. rows .. foot .. "\\end{tabular}"
 end
 
+local function short_table(tbl)
+  return #tbl.bodies == 1 and #tbl.bodies[1].body <= 6
+end
+
 local function short_table_measurement(tbl)
-  if #tbl.bodies ~= 1 or #tbl.bodies[1].body > 6 then return end
+  if not short_table(tbl) then return end
   local tabular = measurement_tabular(tbl)
   if tabular then return latex("\\SeminarReserveTable{" .. tabular .. "}") end
 end
@@ -602,9 +606,40 @@ local function read_profile()
   return profile
 end
 
+local function prepare_table(block, spec)
+  style_headers(block.head.rows)
+  for _, body in ipairs(block.bodies) do
+    style_headers(body.head)
+  end
+  assert(not spec.widths or #spec.widths == #block.colspecs,
+    "profile column count differs from source")
+  local widths, compact_columns = compact_widths(block, spec)
+  widths = widths or spec.widths
+  spec.compact_columns = compact_columns
+  if widths then
+    local total = 0
+    for _, width in ipairs(widths) do total = total + width end
+    for column, width in ipairs(widths) do
+      block.colspecs[column] = {block.colspecs[column][1], width / total}
+    end
+  end
+  avoid_rounded_width_overflow(block)
+  measure_first_words(block)
+  for _, body in ipairs(block.bodies) do
+    for _, row in ipairs(body.body) do
+      for _, cell in ipairs(row.cells) do
+        cell.contents = cell.contents:walk({
+          Plain = prefer_delimited_phrases,
+          Para = prefer_delimited_phrases,
+        })
+      end
+    end
+  end
+end
+
 function Pandoc(doc)
   local profile = read_profile()
-  local choose_widths = next(profile) == nil
+  local choose_layout = next(profile) == nil
   local tables, starts, ordinal = {}, {}, 0
   for index, block in ipairs(doc.blocks) do
     if block.t == "Div" then
@@ -615,38 +650,17 @@ function Pandoc(doc)
       if spec.landscape == nil and not spec.reserve_pt then
         spec.landscape = prefers_landscape(block, spec.widths)
       end
-      style_headers(block.head.rows)
-      for _, body in ipairs(block.bodies) do
-        style_headers(body.head)
+      if spec.landscape and choose_layout and short_table(block) then
+        local portrait = block:clone()
+        prepare_table(portrait, {})
+        spec.portrait_probe = width_trial_tabular(portrait)
+        if spec.portrait_probe then spec.portrait_table = portrait end
       end
-      assert(not spec.widths or #spec.widths == #block.colspecs,
-        "profile column count differs from source")
-      local widths, compact_columns = compact_widths(block, spec)
-      widths = widths or spec.widths
-      spec.compact_columns = compact_columns
-      if widths then
-        local total = 0
-        for _, width in ipairs(widths) do total = total + width end
-        for column, width in ipairs(widths) do
-          block.colspecs[column] = {block.colspecs[column][1], width / total}
-        end
-      end
-      avoid_rounded_width_overflow(block)
-      measure_first_words(block)
-      for _, body in ipairs(block.bodies) do
-        for _, row in ipairs(body.body) do
-          for _, cell in ipairs(row.cells) do
-            cell.contents = cell.contents:walk({
-              Plain = prefer_delimited_phrases,
-              Para = prefer_delimited_phrases,
-            })
-          end
-        end
-      end
+      prepare_table(block, spec)
       if spec.landscape then
         local first = spec.lead and index - spec.lead or lead_start(doc.blocks, index)
         assert(first > 0 and not starts[first], "invalid landscape lead-in")
-        starts[first] = true
+        starts[first] = spec
       end
       tables[index] = spec
     end
@@ -660,13 +674,26 @@ function Pandoc(doc)
     blocks:insert(latex(cover_source))
   end
   for index, block in ipairs(doc.blocks) do
-    if starts[index] then blocks:insert(latex("\\begin{landscape}")) end
+    local start = starts[index]
+    if start then
+      if start.portrait_probe then
+        blocks:insert(latex("\\SeminarTryPortrait{" .. start.portrait_probe
+          .. "}\\ifSeminarPortrait\\else"))
+      end
+      blocks:insert(latex("\\begin{landscape}"))
+      if start.portrait_probe then blocks:insert(latex("\\fi")) end
+    end
     local spec = tables[index]
+    if spec and spec.portrait_table then
+      blocks:insert(latex("\\ifSeminarPortrait\\Needspace{\\SeminarPortraitSpace}"))
+      blocks:insert(spec.portrait_table)
+      blocks:insert(latex("\\else"))
+    end
     local tabular, alternate
     if spec and not spec.landscape and not spec.reserve_pt then
       tabular, alternate = measured_tall_row(block)
     end
-    local choices = choose_widths and spec and not alternate and measured_width_choices(block, spec)
+    local choices = choose_layout and spec and not alternate and measured_width_choices(block, spec)
     if choices then
       blocks:extend(choices)
     elseif alternate then
@@ -682,6 +709,7 @@ function Pandoc(doc)
     if not choices then blocks:insert(block) end
     if alternate then blocks:insert(latex("\\fi")) end
     if spec and spec.landscape then blocks:insert(latex("\\end{landscape}")) end
+    if spec and spec.portrait_table then blocks:insert(latex("\\fi")) end
   end
   doc.blocks = blocks
   return doc
