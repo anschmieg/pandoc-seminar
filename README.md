@@ -286,4 +286,14 @@ The sample enables `toc: true` along with both optional lists for comparison. Th
 
 ## Typography and contents
 
+Seminar defaults to English title case for headings, contents entries, and
+the cover title. For German documents, set `lang: de-DE` (or `lang: de`).
+Seminar then preserves the capitalization in your Markdown, including German
+nouns and lowercase conjunctions and adjectives.
+
+You can also set `language: de` or `language: en` in the frontmatter.
+When both fields are present, `language` chooses the heading style and
+`lang` sets the document locale. With only `language`, Typst also uses
+that language for typesetting.
+
 Contents, References, List of Tables and List of Figures are major sections at heading level 1, with the same 16 pt bold dark serif typography. Use `# References {.unnumbered}` in your Markdown, followed by the bibliography marker shown in the sample: the `unnumbered` class keeps that heading unnumbered even if section numbering is enabled. The generated contents and list headings are also unnumbered and excluded from self-inclusion in the contents. Other major document headings should likewise use `#`; use `##` for their subsections. Body text remains 11 pt with 1.5em nominal baseline spacing by default; paragraph spacing is 1em, heading block spacing 1.25em above and 0.55em below. Font availability and mixed-size content change pagination and spacing.

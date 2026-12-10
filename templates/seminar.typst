@@ -39,6 +39,22 @@ $for(header-includes)$
 $header-includes$
 
 $endfor$
+#let academic-plain-text(value, field) = {
+  let parts = value.fields().at("children", default: (value,))
+  assert(parts.all(part => part.func() == text or part.func() == [\#].func()), message: field + " must be plain text")
+  parts.map(part => part.text).join()
+}
+
+#let academic-language = {
+$if(language)$
+  let language = academic-plain-text([$language$], "language")
+  assert(language in ("en", "de"), message: "language must be en or de")
+  language
+$else$
+  "$if(lang)$$lang$$else$en$endif$"
+$endif$
+}
+
 #let academic-margin = 25.4mm
 #show: doc => conf(
   margin: (x: academic-margin, y: academic-margin),
@@ -46,9 +62,7 @@ $endfor$
 $if(keywords)$
   keywords: ($for(keywords)$$keywords$$sep$,$endfor$),
 $endif$
-$if(lang)$
-  lang: "$lang$",
-$endif$
+  lang: $if(lang)$"$lang$"$else$academic-language$endif$,
 $if(region)$
   region: "$region$",
 $endif$
@@ -89,12 +103,6 @@ $endif$
   cols: $if(columns)$$columns$$else$1$endif$,
   doc,
 )
-
-#let academic-plain-text(value, field) = {
-  let parts = value.fields().at("children", default: (value,))
-  assert(parts.all(part => part.func() == text or part.func() == [\#].func()), message: field + " must be plain text")
-  parts.map(part => part.text).join()
-}
 
 #let academic-theme = {
   let theme = [$theme-color$]
@@ -266,7 +274,9 @@ $endif$
   }
   result + value.slice(cursor)
 }
-#let academic-title-content(body) = [
+#let academic-title-content(body) = if academic-language == "de" {
+  body
+} else [
   #show regex(".+"): it => academic-title-case(it.text)
   #body
 ]
