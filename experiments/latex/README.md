@@ -5,6 +5,13 @@ defaults. It uses Pandoc's LaTeX writer and Tectonic, with A4, 25.4 mm margins a
 11 pt Libertinus Serif. Run from the source directory so relative resources
 resolve. Tectonic may fetch its TeX package and font bundle on first use.
 
+The prototype targets general academic and semi-academic writing. The lesson
+plan is one regression case. Its column widths, roles, table order, and page
+count belong to that benchmark. Promote a table behavior into the defaults
+only after checking the public example, ordinary portrait tables, and
+fixtures with different table content and column order. Prefer native
+LaTeX behavior wherever those checks pass.
+
 ```sh
 poc=/Users/adrian/Projects/pandoc-seminar-latex-poc/experiments/latex
 SEMINAR_LATEX_PROFILE="$poc/comparison-profile.lua" \
@@ -435,8 +442,9 @@ Across four interleaved direct TeX builds, the 20 pt variant took a median
 Typst medians were 1.530 s with optimization and 0.800 s without, for
 1.91× overhead within the 2.1× limit.
 
-The exporter still uses its existing defaults. This experiment measured
-one table and used its known overflow bounds. Before automating the
-exchange, test whether the same measurement and selection rule works on
-other tables with different bottleneck columns and can justify the cost
-of the probe.
+The exporter still uses its existing defaults. The tested transfer is
+specific to this table. Before automating any exchange, test whether TeX
+measurements can select the responsible column and a useful transfer amount
+on structurally different tables, including one where the correct outcome
+is to keep the original widths. Compare the public example and check whether
+the results justify the cost of the probe.
