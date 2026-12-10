@@ -761,3 +761,40 @@ change. The JSON control rendered at 21 pages and six landscape pages;
 the automatic export remained 26 pages and eleven landscape pages. The
 public example compiled without a profile. No layout defaults or migration
 criteria changed.
+
+## Profile-free measured width trial
+
+Started from the ordinary export with no JSON profile. A scratch TeX probe
+measured the cells of eligible fixed-width tables at their current widths
+and at widths one or two steps (22 or 44 pt) smaller and larger. It used the
+wrapped cell heights and overflow diagnostics to nominate a single donor and
+recipient per table. It proposed a transfer only if the measured cells did
+not overflow and the estimated table needed fewer pages. A real render
+checked the proposed result. Those probe steps were diagnostic values, not
+exporter settings.
+
+The probe selected one transfer in the lesson plan: a 44 pt exchange from
+the time column to the long prompt column. Applied to the profile-free TeX,
+this shortened the lesson sequence from six to four landscape pages. The
+full output went from 26 pages and eleven landscape pages to 24 pages and
+nine landscape pages. It had no overfull boxes and retained both tested
+duration breaks. The short table still rotated, so the profile-free
+candidate did not meet the placement or orientation target. For comparison,
+the hand-tuned profile used 21 pages and six landscape pages and optimized
+Typst used 23 pages and six landscape pages.
+
+The public example had no eligible table. The static displayed-code
+methodology variant, the synthetic portrait table, the reordered landscape
+table, and a table that already fit all kept their original widths.
+The probe took 1.09 s for the lesson plan and roughly 0.9 s per probed
+fixture. Across four interleaved direct TeX builds, the default layout
+took a median of 1.170 s and the candidate took 1.145 s, excluding the
+probe and Pandoc. Optimized Typst took a median 1.685 s against 0.785 s
+without the optimizer, or 2.15× against the 2.1× limit in this run.
+
+The trial improves the unaided result on one document so far. The
+measurement cost and lack of a measured benefit on another document keep
+it out of the default exporter. The next independent question is whether
+the short-table rotation can be avoided by comparing actual portrait and
+landscape fits before any width transfer, while still rotating genuinely
+wide tables.
