@@ -528,3 +528,31 @@ Next question. Can the oversized table alignment in the thesis be traced to
 a specific construct in the HTML-derived Markdown, and can native column
 allocation handle a minimal reproduction? Compare with the table-cell
 overflows in the original academic Markdown before changing table defaults.
+
+## Natural-width tables inside converted document sections
+
+The two widest tables in the derived thesis are captioned five-column
+tables nested in Pandoc Divs. All columns have default width. Pandoc
+writes natural-width left/right-aligned columns, so the long column
+headings do not wrap. The current top-level sizing pass never reaches these
+tables. Native Pandoc/Tectonic reproduces the alignment overhang, up to
+211.68 pt. This is separate from the two original academic Markdown cases,
+where the cells already have paragraph widths and individual lines exceed
+their assigned cell widths.
+
+In a scratch control, giving only the two thesis tables equal paragraph
+widths eliminated the alignment overflows and reduced the largest remaining
+warning to 30.98 pt. Applying the existing compact-column allocation to
+those same nested tables reduced the largest remaining warning to 14.14 pt.
+All variants were 22 pages. Visual inspection confirmed that the table
+headings and body now stay inside the page. A captioned five-column
+synthetic Div fixture reproduced 114.49 pt of natural-width overflow;
+explicit equal paragraph widths cleared it. The compact allocator alone
+did not act on that fixture because all columns were classified compact.
+
+The exporter is unchanged. The next comparison is an actual-width TeX
+probe for eligible natural-width tables, with a wrapping fallback only when
+the native table exceeds its local line width. Verify that a fitting
+captioned table retains its native layout and that the caption and its
+references appear once. Keep the separately bounded-cell warnings as a
+different regression case.
