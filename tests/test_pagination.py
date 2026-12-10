@@ -68,6 +68,25 @@ IMPROVED = [
 
 
 class PaginationTests(unittest.TestCase):
+    def test_batch_keeps_split_table_together_after_an_earlier_page_is_removed(self):
+        baseline = [
+            (1, 0, "heading", 1, 72),
+            (2, 1, "start", 2, 72), (2, 1, "end", 2, 110),
+            (3, 1, "start", 3, 680), (3, 1, "end", 3, 700),
+            (3, 2, "start", 4, 72), (3, 2, "end", 4, 110),
+            (4, 0, "heading", 5, 72), (5, 0, "heading", 5, 120),
+        ]
+        moved = [
+            baseline[0],
+            (2, 1, "start", 1, 100), (2, 1, "end", 1, 138),
+            (3, 1, "start", 3, 72), (3, 1, "end", 3, 92),
+            (3, 2, "start", 3, 100), (3, 2, "end", 3, 138),
+            (4, 0, "heading", 4, 72), (5, 0, "heading", 4, 120),
+        ]
+        original = layout(baseline, pages=5)
+        self.assertTrue(keeps_table_moves(original, layout(moved, pages=4), {2: [1]}, 3))
+        self.assertFalse(keeps_table_moves(original, layout(moved, pages=5), {2: [1]}, 3))
+
     def test_batch_checks_later_table_moves_after_renumbering(self):
         baseline = [
             (1, 0, "heading", 1, 72),

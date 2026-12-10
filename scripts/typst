@@ -256,7 +256,7 @@ def keeps_table_layout(current, trial, table, leads):
     return keeps_table_moves(current, trial, {table: leads})
 
 
-def keeps_table_moves(current, trial, moves):
+def keeps_table_moves(current, trial, moves, split_table=None):
     offset = 0
     table_offsets = {}
     moved = set()
@@ -274,15 +274,54 @@ def keeps_table_moves(current, trial, moves):
         moved.update(leads)
     if trial.pages > current.pages or (offset and trial.pages != current.pages + offset):
         return False
+    deadline = None
+    if split_table is not None:
+        continuation = current.spans[split_table][1]
+        shift = next((value for table, value in reversed(table_offsets.items()) if table < split_table), 0)
+        if trial.spans.get(split_table) != (continuation + shift,) * 2:
+            return False
+        deadline = continuation + LOOKAHEAD
+        for key, original in current.splits.items():
+            if key[0] not in moved and key[0] not in moves and trial.splits.get(key, original + 1) > original:
+                return False
+        for block, (start, end) in current.spans.items():
+            if block not in moved and block not in moves:
+                revised = trial.spans.get(block)
+                if revised is None or revised[1] - revised[0] > end - start:
+                    return False
     page_offset = 0
-    for key in sorted(current.positions.keys() | trial.positions.keys()):
+    last_change = None
+    confirming = []
+    def anchor_order(key):
+        return key[0], key[1], key[2] == "end"
+
+    for key in sorted(current.positions.keys() | trial.positions.keys(), key=anchor_order):
         block = key[0]
         if block in table_offsets:
             page_offset = table_offsets[block]
         elif block not in moved:
-            if not matches(current.positions.get(key, ()), trial.positions.get(key, ()), page_offset):
-                return False
-    return True
+            before, after = current.positions.get(key, ()), trial.positions.get(key, ())
+            if not matches(before, after, page_offset):
+                if deadline is None or block < split_table or not before or before[-1][0] > deadline:
+                    return False
+                last_change = anchor_order(key)
+            elif deadline is not None and before and before[0][0] <= deadline:
+                confirming.append(key)
+    if deadline is None:
+        return True
+    if last_change is None:
+        return False
+    if len({current.groups[key] for key in confirming if anchor_order(key) > last_change}) >= 2:
+        return True
+    # A separately verified move at the end of the document can leave
+    # no independent anchors after the reflow. Require it to be terminal.
+    final_table = max(moves, default=0)
+    return (
+        last_change[0] < final_table
+        and final_table == max((key[0] for key in current.positions), default=0)
+        and current.spans[final_table][1] == current.pages
+        and trial.spans[final_table][1] == trial.pages
+    )
 
 
 def choose_table_leads(engine, source, variant, options, breaks, current):
@@ -414,6 +453,25 @@ def fast_candidate(layout):
     return None
 
 
+def fast_split_table(layout, moves):
+    """Prefer a small table with only its header and first row on page one."""
+    candidates = {}
+    for table in layout.table_leads.keys() - moves.keys():
+        span = layout.spans.get(table)
+        if span is None or span[1] != span[0] + 1 or layout.openings.get(table) != table:
+            continue
+        first_page, all_rows = set(), set()
+        for key, positions in layout.positions.items():
+            if key[0] == table:
+                row = layout.groups[key]
+                all_rows.add(row)
+                if any(page == span[0] for page, _, _ in positions):
+                    first_page.add(row)
+        if len(first_page) <= 2:
+            candidates[table] = len(all_rows)
+    return min(candidates, key=lambda table: (candidates[table], table), default=None)
+
+
 def collect(process, deadline):
     stdout, stderr = process.communicate(timeout=max(0, deadline - time.monotonic()))
     if process.returncode:
@@ -454,8 +512,12 @@ def compile_fast(engine, args, source_text, options):
             first, second = choice
             candidate_source = source
             breaks = []
+            split_table = None
             if isinstance(second, list):
                 moves = dict(fast_table_candidates(current)[:3])
+                split_table = fast_split_table(current, moves)
+                if split_table is not None:
+                    breaks = [split_table]
                 variant = temporary.enter_context(tempfile.NamedTemporaryFile(
                     mode="w", encoding="utf-8", suffix=".typ", dir=source.parent,
                 ))
@@ -477,7 +539,7 @@ def compile_fast(engine, args, source_text, options):
                     ])
                     revised = read_layout(*collect(inspection, deadline))
                     accepted = (
-                        keeps_table_moves(current, revised, moves)
+                        keeps_table_moves(current, revised, moves, split_table)
                         if isinstance(second, list) else improves(current, revised, first, second)
                     )
                     if accepted:
@@ -486,6 +548,8 @@ def compile_fast(engine, args, source_text, options):
                             candidate_output.replace(output)
                             if isinstance(second, list):
                                 print(f"Seminar pagination moved lead-ins onto {len(moves)} table page(s).", file=sys.stderr)
+                                if split_table is not None:
+                                    print("Seminar pagination kept a split table together.", file=sys.stderr)
                             else:
                                 print("Seminar pagination improved 1 page break(s).", file=sys.stderr)
         except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
