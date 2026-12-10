@@ -135,9 +135,9 @@ def points(value):
     return float(match[1])
 
 
-def matches(before, after):
+def matches(before, after, page_offset=0):
     return len(before) == len(after) and all(
-        a[0] == b[0] and abs(a[1] - b[1]) <= POSITION_TOLERANCE
+        a[0] + page_offset == b[0] and abs(a[1] - b[1]) <= POSITION_TOLERANCE
         and abs(a[2] - b[2]) <= POSITION_TOLERANCE
         for a, b in zip(before, after)
     )
@@ -241,13 +241,22 @@ def with_table_leads(source, moves):
 
 def keeps_table_layout(current, trial, table, leads):
     span = current.spans[table]
-    if trial.pages > current.pages or trial.spans.get(table) != span:
+    revised = trial.spans.get(table)
+    if revised is None:
         return False
-    if any(trial.span(block) != (span[0], span[0]) for block in leads):
+    offset = revised[0] - span[0]
+    # Moving the only content on the preceding page can eliminate that page.
+    # Verify a uniform renumbering from the table onward in that case.
+    if offset not in (0, -1) or revised[1] != span[1] + offset:
+        return False
+    if trial.pages > current.pages or (offset == -1 and trial.pages != current.pages - 1):
+        return False
+    if any(trial.span(block) != (revised[0], revised[0]) for block in leads):
         return False
     for key in current.positions.keys() | trial.positions.keys():
         if key[0] != table and key[0] not in leads:
-            if not matches(current.positions.get(key, ()), trial.positions.get(key, ())):
+            page_offset = offset if key[0] > table else 0
+            if not matches(current.positions.get(key, ()), trial.positions.get(key, ()), page_offset):
                 return False
     return True
 

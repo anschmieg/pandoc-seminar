@@ -94,10 +94,11 @@ every line or graphic.
 When a table starts on a new page, the pass also tries moving its immediately
 preceding headings and short introductory text onto that page. It tries the
 longest eligible lead-in first, up to five blocks with 600 characters of prose.
-The table must keep its original first and last pages, every tracked position
-outside the move must match, and the document must fit within its original
-page count. This applies to automatic landscape pages and portrait tables that
-start on a new page.
+The table must occupy the same number of pages, and every tracked position
+outside the move must match. If moving the lead-in eliminates the preceding
+page, the table and subsequent content can shift one page earlier while
+keeping the same on-page positions after the table. This applies to automatic
+landscape pages and portrait tables that start on a new page.
 
 The pass considers up to 12 alternative breaks, working forward and checking
 each against the layout with any earlier accepted breaks. Typst exports one

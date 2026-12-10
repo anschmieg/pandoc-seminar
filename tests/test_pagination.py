@@ -13,6 +13,7 @@ engine = runpy.run_path(str(REPO / "scripts" / "typst"))
 Layout = engine["Layout"]
 improves = engine["improves"]
 choose_breaks = engine["choose_breaks"]
+keeps_table_layout = engine["keeps_table_layout"]
 
 
 def layout(anchors, pages=8, opening=3, candidate=2, groups=None):
@@ -65,6 +66,27 @@ IMPROVED = [
 
 
 class PaginationTests(unittest.TestCase):
+    def test_table_lead_can_remove_a_page_without_reflowing_the_suffix(self):
+        anchors = [
+            (1, 0, "heading", 2, 600),
+            (2, 0, "heading", 3, 72),
+            (3, 1, "start", 4, 80), (3, 1, "end", 4, 100),
+            (3, 2, "start", 5, 80), (3, 2, "end", 5, 100),
+            (4, 0, "heading", 6, 72),
+        ]
+        moved = [
+            anchors[0],
+            (2, 0, "heading", 3, 72),
+            (3, 1, "start", 3, 110), (3, 1, "end", 3, 130),
+            (3, 2, "start", 4, 80), (3, 2, "end", 4, 100),
+            (4, 0, "heading", 5, 72),
+        ]
+        original = layout(anchors, pages=6)
+        self.assertTrue(keeps_table_layout(original, layout(moved, pages=5), 3, [2]))
+        self.assertFalse(keeps_table_layout(original, layout(moved, pages=6), 3, [2]))
+        shifted = [*moved[:-1], (4, 0, "heading", 5, 90)]
+        self.assertFalse(keeps_table_layout(original, layout(shifted, pages=5), 3, [2]))
+
     def test_accepts_rejoining_at_table(self):
         self.assertTrue(improves(layout(BASE), layout(IMPROVED), 2, 3))
 
