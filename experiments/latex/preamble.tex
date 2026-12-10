@@ -1,0 +1,14 @@
+\usepackage{pdflscape}
+\usepackage{needspace}
+\usepackage{xurl}
+\usepackage{ragged2e}
+\setmainfont{LibertinusSerif-Regular.otf}[
+  BoldFont=LibertinusSerif-Bold.otf,
+  ItalicFont=LibertinusSerif-Italic.otf,
+  BoldItalicFont=LibertinusSerif-BoldItalic.otf
+]
+% Give narrow prose cells room to end a line at a natural break.
+\AddToHook{env/longtable/begin}{%
+  \setlength{\RaggedRightRightskip}{0pt plus 3em}%
+  \let\raggedright\RaggedRight
+}

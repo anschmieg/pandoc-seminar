@@ -1,0 +1,206 @@
+-- Optional layout profiles, keyed by top-level table ordinal.
+local function latex(text)
+  return pandoc.RawBlock("latex", text)
+end
+
+local function render(blocks)
+  return pandoc.write(pandoc.Pandoc(blocks), "latex")
+end
+
+local function style_headers(rows)
+  local function bold(block)
+    block.content = pandoc.Inlines({pandoc.Strong(block.content)})
+    return block
+  end
+  for _, row in ipairs(rows) do
+    for _, cell in ipairs(row.cells) do
+      cell.contents = cell.contents:walk({Plain = bold, Para = bold})
+    end
+  end
+end
+
+local closing_marks = {
+  ["("] = ")", ["["] = "]", ["{"] = "}",
+  ["“"] = "”", ["‘"] = "’", ["„"] = "“", ["‚"] = "‘",
+  ["«"] = "»", ["»"] = "«", ["‹"] = "›", ["›"] = "‹",
+}
+
+local function prefer_delimited_phrases(block)
+  local groups, breaks = {}, {}
+  local function scan(inlines, quoted)
+    for index, inline in ipairs(inlines) do
+      local group = groups[#groups]
+      if inline.t == "Str" and not quoted then
+        for position, codepoint in utf8.codes(inline.text) do
+          local mark = utf8.char(codepoint)
+          local following = inline.text:sub(position + #mark, position + #mark)
+          -- A right single quote within a word is an apostrophe.
+          local apostrophe = mark == "’" and position > 1
+            and (following:match("%w") or (following:byte() or 0) >= 128)
+          if group and group.close == mark and not apostrophe then
+            for _, gap in ipairs(table.remove(groups).spaces) do
+              breaks[#breaks + 1] = gap
+            end
+          elseif closing_marks[mark] then
+            groups[#groups + 1] = {close = closing_marks[mark], spaces = {}}
+          end
+          group = groups[#groups]
+        end
+      elseif (inline.t == "Space" or inline.t == "SoftBreak") and (quoted or group) then
+        local spaces = quoted and breaks or group.spaces
+        spaces[#spaces + 1] = {inlines = inlines, index = index}
+      elseif pandoc.utils.type(inline.content) == "Inlines" then
+        scan(inline.content, quoted or inline.t == "Quoted")
+      end
+    end
+  end
+  local inlines = block.content
+  scan(inlines)
+  for _, gap in ipairs(breaks) do
+    gap.inlines[gap.index] = pandoc.RawInline("latex", "\\penalty250\\relax\\space{}")
+  end
+  block.content = inlines
+  return block
+end
+
+local function cover(meta, blocks)
+  if not meta.cover then return end
+  local fields = pandoc.Blocks({})
+  for _, key in ipairs({"title", "author", "date", "institution", "department", "cover-content"}) do
+    local value = meta[key]
+    if value then
+      local kind = pandoc.utils.type(value)
+      if kind == "Blocks" then
+        fields:extend(value)
+      elseif kind == "List" then
+        for _, item in ipairs(value) do fields:insert(pandoc.Para(item)) end
+      else
+        local inlines = value
+        if key == "title" then inlines = {pandoc.Strong(value)} end
+        fields:insert(pandoc.Para(inlines))
+      end
+    end
+  end
+  meta["title-meta"] = meta.title
+  meta.title = nil
+  if meta.author then
+    meta["author-meta"] = pandoc.utils.stringify(meta.author)
+    meta.author = nil
+  end
+  local dedicated = meta.cover == true
+  blocks:insert(latex(dedicated and "\\pagenumbering{gobble}\\begin{titlepage}" or "\\begingroup"))
+  blocks:insert(latex("\\begin{center}\\vspace*{1cm}"))
+  blocks:insert(latex(render(fields)))
+  blocks:insert(latex("\\end{center}"))
+  blocks:insert(latex(dedicated and "\\end{titlepage}\\pagenumbering{arabic}" or "\\endgroup"))
+end
+
+local function compact_widths(tbl, spec)
+  local count = #tbl.colspecs
+  if count < 2 or #tbl.foot.rows > 0 then return end
+  local lengths, estimates = {}, {}
+  for column = 1, count do lengths[column], estimates[column] = 0, 0 end
+  local function measure(rows, heading)
+    for _, row in ipairs(rows) do
+      if #row.cells ~= count then return false end
+      for column, cell in ipairs(row.cells) do
+        if cell.row_span ~= 1 or cell.col_span ~= 1 then return false end
+        local text = pandoc.utils.stringify(cell.contents)
+        local function sample(value)
+          local length = utf8.len(value) or #value
+          local _, wide = value:gsub("[MWmw]", "")
+          lengths[column] = math.max(lengths[column], length)
+          estimates[column] = math.max(estimates[column], 6.2 * length + 4 * wide)
+        end
+        if heading then
+          for word in text:gmatch("%S+") do sample(word) end
+        else
+          sample(text)
+        end
+      end
+    end
+    return true
+  end
+  if not measure(tbl.head.rows, true) then return end
+  for _, section in ipairs(tbl.bodies) do
+    if section.row_head_columns > 0 or #section.head > 0
+      or not measure(section.body, false) then return end
+  end
+
+  -- The export wrapper uses A4, 25.4 mm margins and 6 TeX pt tabcolsep.
+  local available = ((spec.landscape and 297 or 210) - 50.8) * 72.27 / 25.4
+    - 12 * (count - 1)
+  local widths, weights, compact, flexible = {}, {}, 0, 0
+  for column, length in ipairs(lengths) do
+    if length > 0 and length <= 12 then
+      -- Approximate at 11 pt with extra room for bold labels.
+      widths[column] = math.max(22, estimates[column] + 3)
+      compact = compact + widths[column]
+    else
+      local weight = spec.widths and spec.widths[column] or tbl.colspecs[column][2]
+      weights[column] = type(weight) == "number" and weight > 0 and weight or 1 / count
+      flexible = flexible + weights[column]
+    end
+  end
+  if compact == 0 or flexible == 0 or compact > 0.65 * available then return end
+  for column, weight in pairs(weights) do
+    widths[column] = (available - compact) * weight / flexible
+  end
+  return widths
+end
+
+function Pandoc(doc)
+  local profile_path = os.getenv("SEMINAR_LATEX_PROFILE")
+  local profile = profile_path and dofile(profile_path) or {}
+  local tables, starts, ordinal = {}, {}, 0
+  for index, block in ipairs(doc.blocks) do
+    if block.t == "Table" then
+      ordinal = ordinal + 1
+      local spec = profile[ordinal] or {}
+      style_headers(block.head.rows)
+      for _, body in ipairs(block.bodies) do
+        style_headers(body.head)
+      end
+      assert(not spec.widths or #spec.widths == #block.colspecs,
+        "profile column count differs from source")
+      local widths = compact_widths(block, spec) or spec.widths
+      for _, body in ipairs(block.bodies) do
+        for _, row in ipairs(body.body) do
+          for _, cell in ipairs(row.cells) do
+            cell.contents = cell.contents:walk({
+              Plain = prefer_delimited_phrases,
+              Para = prefer_delimited_phrases,
+            })
+          end
+        end
+      end
+      if widths then
+        local total = 0
+        for _, width in ipairs(widths) do total = total + width end
+        for column, width in ipairs(widths) do
+          block.colspecs[column] = {block.colspecs[column][1], width / total}
+        end
+      end
+      if spec.landscape then
+        local first = index - (spec.lead or 0)
+        assert(first > 0 and not starts[first], "invalid landscape lead-in")
+        starts[first] = true
+      end
+      tables[index] = spec
+    end
+  end
+
+  local blocks = pandoc.Blocks({})
+  cover(doc.meta, blocks)
+  for index, block in ipairs(doc.blocks) do
+    if starts[index] then blocks:insert(latex("\\begin{landscape}")) end
+    local spec = tables[index]
+    if spec and spec.reserve_pt then
+      blocks:insert(latex(("\\par\\Needspace{%dpt}"):format(spec.reserve_pt)))
+    end
+    blocks:insert(block)
+    if spec and spec.landscape then blocks:insert(latex("\\end{landscape}")) end
+  end
+  doc.blocks = blocks
+  return doc
+end

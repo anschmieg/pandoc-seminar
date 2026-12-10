@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+repo=$(CDPATH='' cd -- "$here/../.." && pwd)
+exec pandoc --standalone --from=markdown+autolink_bare_uris --to=latex --pdf-engine=tectonic \
+  -V papersize=a4 -V geometry:margin=25.4mm -V fontsize=11pt \
+  --include-in-header="$here/preamble.tex" \
+  --lua-filter="$repo/filters/optional-citation-files.lua" \
+  --lua-filter="$repo/filters/cover-content.lua" --citeproc \
+  --lua-filter="$here/layout.lua" "$@"
