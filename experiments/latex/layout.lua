@@ -95,6 +95,11 @@ local function cover(meta, blocks)
   blocks:insert(latex(dedicated and "\\end{titlepage}\\pagenumbering{arabic}" or "\\endgroup"))
 end
 
+local function table_width(count, landscape)
+  -- The export wrapper uses A4, 25.4 mm margins and 6 TeX pt tabcolsep.
+  return ((landscape and 297 or 210) - 50.8) * 72.27 / 25.4 - 12 * (count - 1)
+end
+
 local function compact_widths(tbl, spec)
   local count = #tbl.colspecs
   if count < 2 or #tbl.foot.rows > 0 then return end
@@ -127,9 +132,7 @@ local function compact_widths(tbl, spec)
       or not measure(section.body, false) then return end
   end
 
-  -- The export wrapper uses A4, 25.4 mm margins and 6 TeX pt tabcolsep.
-  local available = ((spec.landscape and 297 or 210) - 50.8) * 72.27 / 25.4
-    - 12 * (count - 1)
+  local available = table_width(count, spec.landscape)
   local widths, weights, compact, flexible = {}, {}, 0, 0
   for column, length in ipairs(lengths) do
     if length > 0 and length <= 12 then
@@ -149,6 +152,58 @@ local function compact_widths(tbl, spec)
   return widths
 end
 
+local function prefers_landscape(tbl, widths)
+  local count = #tbl.colspecs
+  if count < 4 then return false end
+  local rows = {}
+  for _, row in ipairs(tbl.head.rows) do rows[#rows + 1] = row end
+  for _, body in ipairs(tbl.bodies) do
+    if #body.head > 0 then return false end
+    for _, row in ipairs(body.body) do rows[#rows + 1] = row end
+  end
+  for _, row in ipairs(tbl.foot.rows) do rows[#rows + 1] = row end
+
+  local weights, total = {}, 0
+  for column, colspec in ipairs(tbl.colspecs) do
+    local weight = widths and widths[column] or colspec[2]
+    weights[column] = type(weight) == "number" and weight > 0 and weight or 1 / count
+    total = total + weights[column]
+  end
+  local portrait_width, landscape_width = table_width(count, false), table_width(count, true)
+  local portrait, landscape = 0, 0
+  for _, row in ipairs(rows) do
+    if #row.cells ~= count then return false end
+    local narrow, wide = 1, 1
+    for column, cell in ipairs(row.cells) do
+      if cell.row_span ~= 1 or cell.col_span ~= 1 then return false end
+      local text = pandoc.utils.stringify(cell.contents)
+      local length = utf8.len(text) or #text
+      local width = weights[column] / total
+      -- Approximate wrapping at 11 pt. Both candidates use the same weights.
+      narrow = math.max(narrow, math.ceil(5.5 * length / (width * portrait_width)))
+      wide = math.max(wide, math.ceil(5.5 * length / (width * landscape_width)))
+    end
+    portrait = portrait + 14 * narrow + 3
+    landscape = landscape + 14 * wide + 3
+  end
+  return portrait >= 240 and landscape <= 0.72 * portrait
+    and math.ceil(landscape / table_width(1, false)) <= math.ceil(portrait / table_width(1, true))
+end
+
+local function lead_start(blocks, index)
+  -- A nearby heading and up to two short paragraphs can introduce a table.
+  local chars = 0
+  for previous = index - 1, math.max(1, index - 3), -1 do
+    local block = blocks[previous]
+    if block.t == "Header" then return previous end
+    if block.t ~= "Para" then break end
+    local text = pandoc.utils.stringify(block)
+    chars = chars + (utf8.len(text) or #text)
+    if chars > 600 then break end
+  end
+  return index
+end
+
 function Pandoc(doc)
   local profile_path = os.getenv("SEMINAR_LATEX_PROFILE")
   local profile = profile_path and dofile(profile_path) or {}
@@ -157,6 +212,9 @@ function Pandoc(doc)
     if block.t == "Table" then
       ordinal = ordinal + 1
       local spec = profile[ordinal] or {}
+      if spec.landscape == nil and not spec.reserve_pt then
+        spec.landscape = prefers_landscape(block, spec.widths)
+      end
       style_headers(block.head.rows)
       for _, body in ipairs(block.bodies) do
         style_headers(body.head)
@@ -182,7 +240,7 @@ function Pandoc(doc)
         end
       end
       if spec.landscape then
-        local first = index - (spec.lead or 0)
+        local first = spec.lead and index - spec.lead or lead_start(doc.blocks, index)
         assert(first > 0 and not starts[first], "invalid landscape lead-in")
         starts[first] = true
       end

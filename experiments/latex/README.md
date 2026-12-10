@@ -17,8 +17,9 @@ ordinal. It supplies relative width weights, explicit landscape sections, the
 number of preceding blocks to move into each landscape section, and a
 table-specific space reservation in TeX points. The comparison profile contains
 layout settings only and is specific to the table order used in the benchmark.
-Without a profile, the exporter uses portrait flow and Pandoc's column
-allocations as the starting point for automatic compact-column sizing.
+Without a profile, the exporter estimates which tables benefit from landscape
+and uses Pandoc's column allocations as the starting point for automatic
+compact-column sizing.
 Longtable handles repeated headers and breaks between rows.
 
 The tuned exporter uses native LaTeX heading and paragraph pagination. Only
@@ -110,10 +111,6 @@ yielded these median wall times.
 The LaTeX figures isolate width selection with orientation and lead-ins held
 fixed. Typst's measured pagination overhead was 1.91×, within 2.1×.
 
-Next question. Can the default landscape decision conservatively select the same
-sections and keep their lead-ins attached, with the current profile as a
-control and portrait tables retained where rotation offers little benefit?
-
 ## Quoted and bracketed phrases in table cells
 
 Spaces inside quoted phrases and matched parentheses, brackets or braces carry
@@ -129,3 +126,41 @@ before the durations on pages 13 and 14, with 21 total pages, six landscape
 pages and all three placement checks passing. No overfull boxes were reported.
 The quotation fixture also verified contractions and standalone apostrophes,
 with narrow columns still able to split quoted phrases where necessary.
+
+## Automatic landscape and lead-ins
+
+The exporter estimates wrapped row heights at both A4 widths for regular
+tables with at least four columns. It rotates a table when the estimated
+height falls by at least 28% and the estimated table page count stays at or
+below the portrait count. A nearby heading can move with up to two short
+intervening paragraphs. The profile can pin orientation and lead-ins for
+controlled comparisons. A table with an explicit short-table reservation
+stays portrait unless the profile specifies landscape.
+
+The public example stayed portrait. A synthetic document kept its compact
+table portrait and moved the wide table, heading, and introductory paragraph
+onto one landscape page. That fixture incurred a 0.14 pt alignment warning
+from rounding equal column fractions. The local lesson plan had no overfull
+boxes in the matched comparison.
+
+With the comparison weights and short-table reservation held fixed, the
+automatic decisions produced identical TeX to the manual control. Both had
+21 pages, six landscape pages, and placement checks on PDF pages 3, 12, and
+20. Optimized Typst used 23 pages and the same six landscape pages, with the
+corresponding checks on pages 3, 13, and 22. The LaTeX table headers repeated,
+and visual inspection found no new overlap or typography changes against the
+manual control.
+
+Four alternating local runs per mode gave median wall times of 1.295 s for
+automatic LaTeX orientation and 1.285 s for the manual LaTeX control.
+Optimized Typst took 1.560 s, or 1.94× its 0.805 s unoptimized median and within
+the 2.1× limit.
+
+Running entirely without the comparison profile selected two additional
+tables, produced 26 pages, and emitted overfull warnings. The estimated row
+heights depend on column allocation, so the matched result verifies
+orientation and lead-in placement with the comparison weights. It does not
+establish profile-free equivalence.
+
+Next question. Can we measure the rendered height of a short table to keep it
+whole when it fits a page, while leaving taller tables free to continue?
