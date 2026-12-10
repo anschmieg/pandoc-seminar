@@ -483,3 +483,18 @@ Next question. What causes the overfull boxes in the successfully rendered
 academic corpus cases, and can those cases be fixed with native TeX settings
 or source preparation? Keep the current width policy unless a broader
 comparison demonstrates a clear benefit.
+
+## Derived fixtures with malformed math excerpts removed
+
+The local corpus now points to derived Markdown copies of the archived thesis
+and static methodology chapter. The copies omit only the surrounding blocks
+that contain raw math commands outside math mode: one block in the thesis
+and three in the methodology chapter. The source files are preserved. Normal
+Pandoc math nodes, including all 23 in the methodology chapter, remain in
+the fixtures.
+
+Both copies render with plain Pandoc/Tectonic and with the LaTeX prototype,
+without a special math filter or Quarto code execution. The prototype
+produces 22 and 6 pages respectively. Both still have overfull warnings, and
+the static methodology copy lacks one bibliography entry. These are useful
+layout fixtures, with that citation limitation recorded in the local corpus.
