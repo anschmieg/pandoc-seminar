@@ -4,6 +4,8 @@ This is a standalone export command for comparing with Seminar's installed Typst
 defaults. It uses Pandoc's LaTeX writer and Tectonic, with A4, 25.4 mm margins and
 11 pt Libertinus Serif. Run from the source directory so relative resources
 resolve. Tectonic may fetch its TeX package and font bundle on first use.
+Use Pandoc 3.14 or newer for clickable links in tables with multiple footnotes.
+[Pandoc 3.14 release notes](https://github.com/jgm/pandoc/releases/tag/3.14)
 
 The prototype targets general academic and semi-academic writing. The lesson
 plan is one regression case. Its column widths, roles, table order, and page
@@ -1610,3 +1612,43 @@ against the 2.1× limit.
 The next question is whether a supported Pandoc or LaTeX mechanism
 can give every split footnote mark its own destination in a continued
 table, while retaining the printed numbers and note placement.
+
+## Use Pandoc's upstream deferred-footnote fix
+
+Pandoc 3.14 assigns a distinct identifier to each deferred footnote
+and uses its default LaTeX template to pair the mark and text. Seminar
+already uses that template. The official macOS binary was verified
+against the published SHA-256 and run from a temporary directory.
+The installed Pandoc 3.13, production Typst and normal Tectonic
+reruns were preserved. [Upstream fix](https://github.com/jgm/pandoc/issues/11936)
+
+Each five-note landscape fixture now has five valid PDF link targets
+in Seminar and in the native 3.14 control at equivalent geometry.
+Numbering, note pages and page orientation match the 3.13 outputs.
+The four-note portrait fixture also retains all four targets. None
+of these fixtures reported an overfull box. The regression accepts
+both writer syntaxes and checks that the 3.14 PDF has a destination
+for each of the two table notes. With 3.13 the note bodies still print,
+and the first link can be unresolved when a table has multiple notes.
+
+The public example, both thesis versions, the static LISS cases and
+two other academic inputs had the same page counts, word boxes and
+width diagnostics across Pandoc versions. The three lesson-plan
+placements and repeat headers matched the prior reviews. The checked
+pages were raster-identical, with no substantial word-box overlap or
+out-of-page text. Profile-free LaTeX used 22 pages and seven landscape
+pages. The matched LaTeX control and optimized Typst used 21 and 23
+pages respectively, each with six landscape pages. LaTeX rotates the
+A4 page box and Typst uses a landscape A4 page box.
+All 27 LaTeX tests passed with each Pandoc version. The 18 shared
+tests passed with the installed version.
+
+Four interleaved runs gave LaTeX medians of 1.426 s with Pandoc 3.14
+and 1.413 s with 3.13. Installed Typst took 1.377 s optimized and
+0.740 s with optimization disabled, or 1.86× against the 2.1× limit.
+
+Next, check whether a short portrait table with a caption splits
+near the page boundary when an equivalent uncaptioned table stays
+whole. Compare the native layout first. A captioned table currently
+skips the TeX reservation probe because the caption can carry
+numbering, anchors and notes.
