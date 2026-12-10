@@ -312,3 +312,36 @@ for unoptimized Typst. Typst overhead was 2.01×, within 2.1×.
 Next question. Which profile-free table widths cause the observed overflow
 or unnecessary rotation in the local regression, and which of those can
 Pandoc or LaTeX handle with native column allocation?
+
+## Profile-free width audit
+
+With landscape choices pinned and only Pandoc's native widths, the local
+export had 31 pages, including 16 landscape pages. Pandoc assigned the matrix
+prose column about 6% of the width, resulting in eight distinct overfull
+boxes up to 68.64 pt wide. The existing compact-column allocator removed
+those warnings and reduced the same orientation control to 24 pages (nine
+landscape). Evaluating automatic orientation using the fitted compact widths
+did not improve the profile-free result, so that experiment was discarded.
+
+The remaining overfull warnings in the profile-free render came from
+rounding equal column fractions. For example, seven fractions of 1/7 round
+to 0.1429 each in the LaTeX writer. The exporter now absorbs only the
+rounding excess in the widest column, leaving widths alone when the rounded
+fractions already fit. This removed the alignment warnings in the six-column
+landscape fixture and the profile-free regression. The public example
+compiled and the measured-row regression passed.
+
+Profile-free LaTeX still produced 26 pages and 11 landscape pages after the
+correction. With the full comparison profile, LaTeX still matched the
+previous layout at 21 pages and six landscape pages and passed all three
+placement checks. Optimized Typst used 23 pages and six landscape pages.
+
+Four alternating runs gave profile-free LaTeX medians of 1.315 s after and
+1.310 s before the correction. Optimized Typst took 1.590 s against 0.855 s
+unoptimized, for 1.86× overhead within the 2.1× limit. The timing control for
+LaTeX isolates the rounding change; profile-free geometry differs from Typst.
+
+Next question. The lesson-sequence table retains equal Pandoc widths without
+the comparison profile and takes six landscape pages instead of three.
+Can a native LaTeX column-allocation control reduce that count, without a
+new document-specific sizing rule?

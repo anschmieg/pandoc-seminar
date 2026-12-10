@@ -103,6 +103,24 @@ local function table_width(count, landscape)
   return ((landscape and 297 or 210) - 50.8) * 72.27 / 25.4 - 12 * (count - 1)
 end
 
+local function avoid_rounded_width_overflow(tbl)
+  local total, rounded_total, widest = 0, 0, 1
+  for column, spec in ipairs(tbl.colspecs) do
+    local width = spec[2]
+    if type(width) ~= "number" or width <= 0 then return end
+    total = total + width
+    rounded_total = rounded_total + math.floor(10000 * tonumber(string.format("%.4f", width)) + 0.5)
+    if width > tbl.colspecs[widest][2] then widest = column end
+  end
+  -- Pandoc writes four decimals in LaTeX's column preamble. Correct only
+  -- overflow introduced by rounding fractions that already fit the table.
+  if total <= 1 + 1e-8 and rounded_total > 10000 then
+    local alignment, width = table.unpack(tbl.colspecs[widest])
+    local adjusted = tonumber(string.format("%.4f", width)) - (rounded_total - 10000) / 10000
+    tbl.colspecs[widest] = {alignment, adjusted}
+  end
+end
+
 local function compact_widths(tbl, spec)
   local count = #tbl.colspecs
   if count < 2 or #tbl.foot.rows > 0 then return end
@@ -411,6 +429,7 @@ function Pandoc(doc)
           block.colspecs[column] = {block.colspecs[column][1], width / total}
         end
       end
+      avoid_rounded_width_overflow(block)
       for _, body in ipairs(block.bodies) do
         for _, row in ipairs(body.body) do
           for _, cell in ipairs(row.cells) do
