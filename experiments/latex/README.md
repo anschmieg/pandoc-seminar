@@ -1030,3 +1030,28 @@ candidate now chooses useful widths and preserves some metadata that
 Typst omits. It still needs the portrait continuation, the public
 frontmatter features, and a native solution for visible prose and code
 overflow before judging overall layout parity.
+
+## Native LaTeX lists for existing frontmatter
+
+The LaTeX exporter now uses the shared Seminar placement filter for
+`list-of-tables`, `list-of-figures`, and `list-placement`. The placement
+filter emits LaTeX's native list commands and keeps the existing rules
+for front lists and for back lists before an appendix. An explicit
+Pandoc `lot` or `lof` request continues to use Pandoc's native placement
+for that list, so the two settings can coexist without a duplicate.
+
+With the supplied bibliography, the public example still has three
+LaTeX pages. Both lists now appear after the bibliography on page 3,
+each with its numbered entry and a correct reference to page 2. The
+rendered headings and their entries stay together. The public Typst
+source generated from the feature checkout is byte-identical to the
+source before the change. The nine other corpus PDFs and both LaTeX
+lesson-plan controls kept identical extracted text and word positions.
+The regression suite covers front placement, a disabled switch, back
+placement before an appendix, and an explicit native list option.
+
+The next frontmatter question is how to place the custom cover before
+Pandoc's table of contents while preserving the native include-before
+inputs. The lists leave table pagination and the previous 2.1× Typst
+overhead check unchanged. The portrait continuation and prose overflow
+findings remain open.

@@ -7,4 +7,5 @@ exec pandoc --standalone --from=markdown+autolink_bare_uris --to=latex --pdf-eng
   --include-in-header="$here/preamble.tex" \
   --lua-filter="$repo/filters/optional-citation-files.lua" \
   --lua-filter="$repo/filters/cover-content.lua" --citeproc \
+  --lua-filter="$repo/filters/list-placement.lua" \
   --lua-filter="$here/layout.lua" "$@"

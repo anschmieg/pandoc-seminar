@@ -10,11 +10,27 @@ function Pandoc(doc)
  local tables,figures=enabled('list-of-tables'),enabled('list-of-figures')
  local placement=meta['list-placement'] and pandoc.utils.stringify(meta['list-placement']) or 'back'
  if placement~='front' and placement~='back' then error('list-placement must be front or back') end
+ local format=FORMAT=='latex' and 'latex' or 'typst'
+ if format=='latex' then
+  -- The native Pandoc template already renders explicitly enabled lot/lof.
+  local variables=PANDOC_WRITER_OPTIONS.variables
+  local function native_list(key)
+   if variables[key] then return tostring(variables[key])~='' end
+   return meta[key] and pandoc.utils.stringify(meta[key])~=''
+  end
+  tables=tables and not native_list('lot')
+  figures=figures and not native_list('lof')
+ end
  if not tables and not figures then return doc end
  local source=''
- if tables then source=source..'#heading(level: 1, outlined: false, numbering: none)[List of Tables]\n#outline(title: none, target: figure.where(kind: table))\n' end
- if figures then source=source..'#heading(level: 1, outlined: false, numbering: none)[List of Figures]\n#outline(title: none, target: figure.where(kind: image))\n' end
- local inserts=pandoc.RawBlock('typst',source)
+ if format=='latex' then
+  if tables then source=source..'\\listoftables\n' end
+  if figures then source=source..'\\listoffigures\n' end
+ else
+  if tables then source=source..'#heading(level: 1, outlined: false, numbering: none)[List of Tables]\n#outline(title: none, target: figure.where(kind: table))\n' end
+  if figures then source=source..'#heading(level: 1, outlined: false, numbering: none)[List of Figures]\n#outline(title: none, target: figure.where(kind: image))\n' end
+ end
+ local inserts=pandoc.RawBlock(format,source)
  if placement=='front' then doc.blocks:insert(1,inserts);return doc end
  local index=nil; local refs=nil
  for i,block in ipairs(doc.blocks) do
