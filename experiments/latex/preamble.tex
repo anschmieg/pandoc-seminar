@@ -7,8 +7,22 @@
   ItalicFont=LibertinusSerif-Italic.otf,
   BoldItalicFont=LibertinusSerif-BoldItalic.otf
 ]
-% Give narrow prose cells room to end a line at a natural break.
-\AddToHook{env/longtable/begin}{%
+% Use the same paragraph settings when measuring and typesetting the table.
+\newcommand{\SeminarTableParagraphs}{%
   \setlength{\RaggedRightRightskip}{0pt plus 3em}%
   \let\raggedright\RaggedRight
+}
+\AddToHook{env/longtable/begin}{\SeminarTableParagraphs}
+
+\newsavebox{\SeminarTableBox}
+\newcommand{\SeminarReserveTable}[1]{%
+  \par
+  \sbox{\SeminarTableBox}{\SeminarTableParagraphs#1}%
+  \begingroup
+  \dimen0=\dimexpr\ht\SeminarTableBox+\dp\SeminarTableBox+\LTpre+\LTpost\relax
+  % Keep short tables together without moving a near-page-sized table.
+  \ifdim\dimen0<.6\textheight
+    \Needspace{\dimen0}%
+  \fi
+  \endgroup
 }

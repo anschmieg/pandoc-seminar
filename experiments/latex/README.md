@@ -22,9 +22,10 @@ and uses Pandoc's column allocations as the starting point for automatic
 compact-column sizing.
 Longtable handles repeated headers and breaks between rows.
 
-The tuned exporter uses native LaTeX heading and paragraph pagination. Only
-the short table has a space reservation. Removing that reservation while using
-native paragraph spacing split the short table across portrait pages 19 and 20.
+The tuned exporter uses native LaTeX heading and paragraph pagination. The
+comparison profile preserves the original fixed reservation for its short
+table as a control. Removing it in the first prototype split the short table
+across portrait pages 19 and 20.
 The existing toggle for measuring Typst's optimizer cost is
 `-M seminar-pagination=false`.
 
@@ -162,5 +163,31 @@ heights depend on column allocation, so the matched result verifies
 orientation and lead-in placement with the comparison weights. It does not
 establish profile-free equivalence.
 
-Next question. Can we measure the rendered height of a short table to keep it
-whole when it fits a page, while leaving taller tables free to continue?
+## Measured short-table reservation
+
+For simple portrait tables with up to six body rows, the exporter measures a
+scratch tabular using Pandoc's column preamble, rows, and LaTeX spacing. If the
+result is under 60% of the page's text height, it reserves that measured space
+before the original longtable. The cutoff avoids moving near-page-sized tables
+wholesale. Tall tables and tables with captions, spans, or content that could
+have side effects during measurement fall through to ordinary longtable flow.
+
+A synthetic short table near a page boundary moved all six rows together;
+the same fixture without a reservation split after two rows. A six-row table
+with taller cells still flowed across three pages with repeated headers. The
+public example compiled with no overfull boxes.
+
+On the local lesson plan, removing the fixed reservation and using measured
+space yielded identical laid-out text to the comparison control. LaTeX
+retained 21 pages and six landscape pages and passed the placement checks on
+PDF pages 3, 12, and 20. Matched optimized Typst retained 23 pages and the same
+six landscape pages. Matrix and sequence headers repeated, and no new overlap
+or typography changes were seen in the LaTeX comparison.
+
+Four alternating runs gave median times of 1.315 s for measured LaTeX and
+1.335 s for the fixed-control LaTeX run. Typst took 1.525 s with optimization
+and 0.805 s without, for 1.89× overhead against the 2.1× limit.
+
+Next question. Can a single row taller than the available page height continue
+without losing header context or producing overflow? Splitting between rows
+works for the tall fixture, but longtable keeps each individual row intact.

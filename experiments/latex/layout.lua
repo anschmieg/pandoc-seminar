@@ -204,6 +204,50 @@ local function lead_start(blocks, index)
   return index
 end
 
+local measurable_inline = {
+  Str = true, Space = true, SoftBreak = true, LineBreak = true,
+  Emph = true, Strong = true, Underline = true, Strikeout = true,
+  Superscript = true, Subscript = true, SmallCaps = true, Quoted = true,
+  Code = true,
+}
+
+local function short_table_measurement(tbl)
+  if tbl.identifier ~= "" or tbl.caption.short or #tbl.caption.long > 0
+    or #tbl.bodies ~= 1 or #tbl.head.rows ~= 1 or #tbl.foot.rows > 0 then return end
+  local body = tbl.bodies[1]
+  if body.row_head_columns > 0 or #body.head > 0 or #body.body > 6 then return end
+  for _, rows in ipairs({tbl.head.rows, body.body}) do
+    for _, row in ipairs(rows) do
+      for _, cell in ipairs(row.cells) do
+        if cell.row_span ~= 1 or cell.col_span ~= 1 then return end
+        local safe = true
+        cell.contents:walk({
+          Block = function(block)
+            if block.t ~= "Plain" and block.t ~= "Para" then safe = false end
+          end,
+          Inline = function(inline)
+            if not measurable_inline[inline.t]
+              and not (inline.t == "RawInline" and inline.format == "latex"
+                and inline.text == "\\penalty250\\relax\\space{}") then
+              safe = false
+            end
+          end,
+        })
+        if not safe then return end
+      end
+    end
+  end
+
+  -- Reuse Pandoc's column preamble and rows. If its writer changes the
+  -- longtable structure, skip measurement and let the original table flow.
+  local source = render({tbl})
+  local head, foot, rows = source:match(
+    "\\begin{longtable}%[%](.-)\\endhead%s*(.-)\\endlastfoot%s*(.-)\\end{longtable}")
+  if not head or head:find("\\endfirsthead", 1, true)
+    or not foot:match("^\\bottomrule\\noalign{}%s*$") then return end
+  return latex("\\SeminarReserveTable{\\begin{tabular}" .. head .. rows .. foot .. "\\end{tabular}}")
+end
+
 function Pandoc(doc)
   local profile_path = os.getenv("SEMINAR_LATEX_PROFILE")
   local profile = profile_path and dofile(profile_path) or {}
@@ -255,6 +299,9 @@ function Pandoc(doc)
     local spec = tables[index]
     if spec and spec.reserve_pt then
       blocks:insert(latex(("\\par\\Needspace{%dpt}"):format(spec.reserve_pt)))
+    elseif spec and not spec.landscape then
+      local measurement = short_table_measurement(block)
+      if measurement then blocks:insert(measurement) end
     end
     blocks:insert(block)
     if spec and spec.landscape then blocks:insert(latex("\\end{landscape}")) end
