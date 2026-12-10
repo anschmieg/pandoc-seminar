@@ -618,3 +618,32 @@ Next question. The economics table still includes narrow threshold and
 range cells with residual overflow. Determine which are source-level
 unbreakable sequences and whether native inline math or normalization of
 the source tokens can fix them without automatic width changes.
+
+## Bounded ID and threshold columns
+
+The six remaining warnings in the economics term-paper fixture come from
+one table with source-provided relative widths. Two narrow columns are
+about 17.5 and 23.3 pt after padding. The first is too narrow for its
+heading and four short alphanumeric IDs. The other warning is the
+second column's heading within that pair, rather than a numeric value
+that needs a different line-breaking rule. Native Pandoc/Tectonic
+reproduced all six warnings at matched geometry.
+
+In a local JSON fixture derived from that Markdown, changing numeric
+thresholds to inline LaTeX math left the warnings and page count unchanged.
+A separate source-width control transferred about 24 pt from the wide
+prose column to the two narrow columns, without modifying their content.
+That removed all six warnings in both the prototype and native LaTeX,
+with ten pages in each case. The controls support correcting the input
+widths where they are known rather than adding a backend rule for
+inequalities or alphanumeric IDs. No original source or default changed.
+
+The public example compiled and the local lesson plan passed the three
+placement checks at 21 pages and six landscape pages. Optimized Typst used
+23 pages with the same six landscape pages. No exporter change was
+benchmarked in this run.
+
+Next question. The methodology fixture still has a long monospaced sequence
+outside a displayed code block. Check whether it is genuinely inline code
+or raw markup, and compare native line breaking in a minimal fixture before
+considering any change to inline prose typography.
