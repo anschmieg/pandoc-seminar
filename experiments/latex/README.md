@@ -1085,3 +1085,28 @@ Next frontmatter question. Check whether a constrained conversion of
 existing figure and table references can preserve the original Markdown
 without accepting arbitrary backend-specific markup. The portrait
 continuation and prose overflow findings remain open.
+
+## Native LaTeX cross-references for existing figure and table markers
+
+The LaTeX export recognizes an exact `@label` inside the documented
+Typst raw-inline syntax when the label identifies a unique captioned
+figure or table. It emits a native LaTeX cross-reference, which takes
+its type name, number, and hyperlink destination from the target.
+Other raw Typst markup follows Pandoc's existing LaTeX behavior.
+The filter runs before the table layout alternatives are generated.
+
+With the supplied bibliography, the public example renders the two
+references as Figure 1 and Table 1, with PDF links to their respective
+captions. It remains three pages and retains the cover order and both
+lists. Forward references to Figure 2 and Table 2, references in the
+contents, and ignored unsupported references have regression coverage.
+All 33 tests passed. The public Typst source from the feature checkout
+was byte-identical to the previous version. The other nine corpus
+exports and both LaTeX lesson-plan layouts retained identical extracted
+text and word positions. Pagination was unchanged, so the previous
+Typst comparison of 1.92× against the 2.1× limit still applies.
+
+Next layout question. Can the measured cell-overflow check safely reject
+portrait candidates that overflow while allowing the short lesson-plan
+table to stay whole in portrait? Verify the same behavior on a synthetic
+table that needs landscape and one with a clean portrait fit.
