@@ -954,3 +954,27 @@ and landscape width candidates. Check whether the shorter sequence and
 the intact portrait short table can coexist using general defaults,
 including on tables whose wider page is necessary for an unbreakable
 cell. Keep Typst as the production default and the recurring work paused.
+
+## Side-by-side corpus rerun after measured widths
+
+Reran the current profile-free LaTeX exporter and the installed Typst
+defaults on ten inputs, including the public example, both thesis
+representations, static LISS chapters and two other academic documents.
+The original thesis summary and the converted full thesis are separate
+inputs. The two static methodology variants count separately. The
+Zulassungsarbeit remains pending. No Quarto code ran.
+
+LaTeX exported all ten inputs. Typst exported eight and reproduced the
+content-type error on the converted thesis and the unresolved-label
+error on the exported term paper. For the eight common exports, six had
+the same page count. The public example used three pages in LaTeX and
+four in Typst, and the technology report used six and seven respectively.
+Every successful corpus export in this set used portrait pages. Five
+LaTeX exports still had overfull-box warnings, including the converted
+thesis and term paper. These are export and page-count checks. Layout
+parity still requires checking the individual pages.
+
+The landscape evidence still comes from the lesson plan and synthetic
+fixtures. The profile-free lesson plan and optimized Typst both used 23
+pages, with eight landscape pages in LaTeX and six in Typst. The short
+table's portrait continuation remains the outstanding placement check.
