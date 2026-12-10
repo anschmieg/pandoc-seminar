@@ -978,3 +978,25 @@ The landscape evidence still comes from the lesson plan and synthetic
 fixtures. The profile-free lesson plan and optimized Typst both used 23
 pages, with eight landscape pages in LaTeX and six in Typst. The short
 table's portrait continuation remains the outstanding placement check.
+
+### Page counts and geometry of the corpus exports
+
+| Input | LaTeX | Typst | Layout finding |
+| --- | ---: | ---: | --- |
+| Public example | 3 | 4 | LaTeX puts the contents before the shared cover. Its figure and table captions appear, but the frontmatter-requested lists are absent and the Typst-specific inline references are blank. Typst prints both lists and resolves the references. |
+| Full thesis, converted | 22 | Failed | LaTeX has residual cell and prose width warnings. Word boxes enter the right margin by up to 15.3 pt. Typst stops with a content-type error. |
+| Thesis summary, original Markdown | 2 | 2 | Both remain within the margin tolerance and break the pages at different points. |
+| LISS introduction | 3 | 3 | Both remain within the margin tolerance and distribute the prose differently across the pages. |
+| LISS methodology, inline version | 6 | 6 | A LaTeX inline-code line extends 57.4 pt into the right margin on page 4. Typst stays within the margin tolerance. |
+| LISS methodology, displayed-code version | 6 | 6 | Both stay within the margin tolerance. Promoting the two code examples to display removes the LaTeX overflow. |
+| LISS results | 11 | 11 | LaTeX has text in the right margin on five pages, with its farthest word box at the page edge. Typst stays within the margin tolerance. |
+| LISS conclusion | 4 | 4 | One LaTeX word box extends 2.4 pt beyond the right edge on page 1. Typst stays within the margin tolerance. |
+| Economics term paper | 10 | Failed | LaTeX still warns about bounded cells even though their text stays inside the page margins. Typst stops at an unresolved reference label. |
+| Technology report | 6 | 7 | Both stay within the margin tolerance and show the contents on page 1. The LaTeX final page has sparse text. |
+
+The geometry check used Poppler's extracted word boxes and a 4 pt
+tolerance at the 25.4 mm margins. No two word boxes substantially
+overlapped by the check's criterion of more than half the smaller
+box and at least 2 pt in each direction. These observations cover text
+geometry and the public example's cover, lists, and references. They
+are not a full visual or typographic review.
