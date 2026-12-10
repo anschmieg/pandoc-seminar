@@ -798,3 +798,55 @@ it out of the default exporter. The next independent question is whether
 the short-table rotation can be avoided by comparing actual portrait and
 landscape fits before any width transfer, while still rotating genuinely
 wide tables.
+
+## Measured portrait fit before rotation
+
+Measured each automatically rotated table as a native TeX tabular at both
+A4 text widths, using the existing allocator separately at each width.
+The trial kept a table portrait if its measured box fit within one
+portrait text block and TeX reported no overfull boxes. This measures a
+table with one header and footer. It does not predict where a multipage
+longtable will break or how much space surrounding prose will need. The
+resulting export used only the orientation choices from the probe, with
+ordinary lead-in placement, column allocation, and short-table handling.
+
+On the lesson plan, three of five rotation candidates fit in portrait.
+Moving each of those three back to portrait individually saved one page.
+Applying all three results together reduced the export from 26 pages
+(11 landscape) to 24 pages (8 landscape). The matrix heading and scoring
+key stayed with the matrix on page 3. The lesson sequence heading moved
+with its landscape table to page 12. The short table, including all its
+rows, stayed on portrait page 23. The matrix and sequence headers repeated
+on their continuation pages. TeX reported no overfull boxes in the trial
+export, and the PDF word boxes showed no substantial overlap or extension
+past the page edges. The font set was unchanged from profile-free LaTeX.
+Both duration phrases still broke internally, as in the profile-free
+baseline. They stayed whole in the matched LaTeX control, which uses
+different column allocations.
+
+The matched LaTeX control still used 21 pages (6 landscape), with the
+three placement checks on pages 3, 12, and 20. Optimized Typst used 23
+pages (6 landscape), with those checks on pages 3, 13, and 22. The
+portrait-fit trial kept the final table portrait and the lesson sequence
+still needed six landscape pages. Those geometry differences limit a
+direct page-count comparison with Typst.
+
+The public example, the synthetic portrait and already-fitting tables,
+the original Markdown thesis summary, static LISS methodology with
+displayed code, and the technology report had no automatic rotation
+candidates. The reordered landscape fixture retained its two landscape
+pages. Its measured portrait box was 1,263 pt and needed more than one
+portrait page. The static LISS export did not execute analysis code.
+
+Four interleaved end-to-end runs gave median times of 1.280 s for
+profile-free LaTeX and 1.305 s for the orientation trial with the measured
+choices supplied in advance. The separate batched Tectonic probe took
+1.16 s by itself. Optimized Typst took 1.495 s against 0.755 s with
+pagination optimization disabled, or 1.98× against the 2.1× limit.
+
+The portrait-fit test stays diagnostic. Its extra TeX invocation is
+nearly as expensive as the export, and the measurable page savings have
+so far come from one document. The next question is whether portrait
+fit can be checked during a normal Tectonic export while retaining
+TeX's overflow diagnostics and ordinary longtable breaks. Keep the
+Typst default and leave the recurring experiment paused.
