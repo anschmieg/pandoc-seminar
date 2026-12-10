@@ -190,10 +190,11 @@ local function compact_widths(tbl, spec)
   end
 
   local available = table_width(count, spec.landscape)
-  local widths, weights, compact, flexible = {}, {}, 0, 0
+  local widths, weights, compact_columns, compact, flexible = {}, {}, {}, 0, 0
   for column, length in ipairs(lengths) do
     if length > 0 and length <= 12 then
       -- Approximate at 11 pt with extra room for bold labels.
+      compact_columns[column] = true
       widths[column] = math.max(22, estimates[column] + 3)
       compact = compact + widths[column]
     else
@@ -202,11 +203,11 @@ local function compact_widths(tbl, spec)
       flexible = flexible + weights[column]
     end
   end
-  if compact == 0 or flexible == 0 or compact > 0.65 * available then return end
+  if compact == 0 or flexible == 0 or compact > 0.65 * available then return nil, compact_columns end
   for column, weight in pairs(weights) do
     widths[column] = (available - compact) * weight / flexible
   end
-  return widths
+  return widths, compact_columns
 end
 
 local function prefers_landscape(tbl, widths)
@@ -492,6 +493,82 @@ local function measured_tall_row(tbl)
   return tabular, alternate
 end
 
+local function width_trial_tabular(tbl)
+  local source = measurement_tabular(tbl)
+  if not source or source:match("\\[Vv][Ee]?[Rr][Bb]") or source:find("\\lstinline", 1, true) then return end
+  local result, columns = source:gsub("(>{\\%a+\\arraybackslash})(p%b{})", function(alignment, size)
+    return alignment:sub(1, -2) .. "\\SeminarWidthStartCell}" .. size .. "<{\\SeminarWidthEndCell}"
+  end)
+  if columns ~= #tbl.colspecs then return end
+  -- Pandoc may wrap header cells in minipages. Check their paragraphs
+  -- at the inner line width as well.
+  local starts, ends
+  result, starts = result:gsub("(\\begin{minipage}%[b%]{\\linewidth}\\%a+)", "%1\\SeminarWidthStartCell ")
+  result, ends = result:gsub("\\end{minipage}", "\\SeminarWidthEndCell\\end{minipage}")
+  if starts ~= ends then return end
+  return result
+end
+
+local function measured_width_choices(tbl, spec)
+  if #tbl.colspecs < 3 or not spec.compact_columns or not can_measure_table(tbl) then return end
+  local body = tbl.bodies[1].body
+  if #body == 0 then return end
+  local basis, total, root_total, available = {}, 0, 0, 0
+  for i, colspec in ipairs(tbl.colspecs) do
+    if type(colspec[2]) ~= "number" then return end
+    local volume = 0
+    for _, row in ipairs(body) do
+      local text = pandoc.utils.stringify(row.cells[i].contents)
+      volume = volume + (utf8.len(text) or #text)
+    end
+    if not spec.compact_columns[i] and volume > 0 then
+      basis[i] = volume
+      total = total + volume
+      root_total = root_total + math.sqrt(volume)
+      available = available + colspec[2]
+    end
+  end
+  if total == 0 then return end
+  -- Keep compact columns fixed. Try the volume and square-root-of-volume
+  -- distributions used by the Typst template for the remaining width.
+  local choices = {}
+  for alternative = 1, 2 do
+    local candidate = tbl:clone()
+    local changed = false
+    for i, colspec in ipairs(tbl.colspecs) do
+      if basis[i] then
+        local share = alternative == 1 and math.sqrt(basis[i]) / root_total or basis[i] / total
+        local width = available * share
+        changed = changed or math.abs(width - colspec[2]) >= .0001
+        candidate.colspecs[i] = {colspec[1], width}
+      end
+    end
+    if changed then
+      avoid_rounded_width_overflow(candidate)
+      choices[#choices + 1] = candidate
+    end
+  end
+  if #choices == 0 then return end
+  table.insert(choices, 1, tbl)
+  local probes = {latex("\\SeminarWidthReset")}
+  for index, choice in ipairs(choices) do
+    local tabular = width_trial_tabular(choice)
+    if not tabular then return end
+    probes[#probes + 1] = latex(("\\SeminarWidthMeasure{%d}{%s}"):format(index - 1, tabular))
+  end
+  probes[#probes + 1] = latex("\\ifcase\\SeminarWidthChoice")
+  for index, choice in ipairs(choices) do
+    if index > 1 then probes[#probes + 1] = latex("\\or") end
+    if not spec.landscape then
+      local reservation = short_table_measurement(choice)
+      if reservation then probes[#probes + 1] = reservation end
+    end
+    probes[#probes + 1] = choice
+  end
+  probes[#probes + 1] = latex("\\fi")
+  return probes
+end
+
 local function read_profile()
   local profile_path = os.getenv("SEMINAR_LATEX_PROFILE")
   if not profile_path or profile_path == "" then return {} end
@@ -525,6 +602,7 @@ end
 
 function Pandoc(doc)
   local profile = read_profile()
+  local choose_widths = next(profile) == nil
   local tables, starts, ordinal = {}, {}, 0
   for index, block in ipairs(doc.blocks) do
     if block.t == "Div" then
@@ -541,7 +619,9 @@ function Pandoc(doc)
       end
       assert(not spec.widths or #spec.widths == #block.colspecs,
         "profile column count differs from source")
-      local widths = compact_widths(block, spec) or spec.widths
+      local widths, compact_columns = compact_widths(block, spec)
+      widths = widths or spec.widths
+      spec.compact_columns = compact_columns
       if widths then
         local total = 0
         for _, width in ipairs(widths) do total = total + width end
@@ -579,7 +659,10 @@ function Pandoc(doc)
     if spec and not spec.landscape and not spec.reserve_pt then
       tabular, alternate = measured_tall_row(block)
     end
-    if alternate then
+    local choices = choose_widths and spec and not alternate and measured_width_choices(block, spec)
+    if choices then
+      blocks:extend(choices)
+    elseif alternate then
       blocks:insert(latex("\\SeminarMeasureRow{" .. tabular .. "}\\ifSeminarTallRow"))
       blocks:insert(alternate)
       blocks:insert(latex("\\else"))
@@ -589,7 +672,7 @@ function Pandoc(doc)
       local measurement = short_table_measurement(block)
       if measurement then blocks:insert(measurement) end
     end
-    blocks:insert(block)
+    if not choices then blocks:insert(block) end
     if alternate then blocks:insert(latex("\\fi")) end
     if spec and spec.landscape then blocks:insert(latex("\\end{landscape}")) end
   end

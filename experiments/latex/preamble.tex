@@ -63,3 +63,70 @@
   \fi
   \endgroup
 }
+
+% Measure candidates with the same TeX paragraph settings.
+% Repacking a line drops its protrusion kerns, so restore those kerns
+% before checking whether TeX can fit the line into the assigned width.
+\newbox\SeminarWidthCell
+\newbox\SeminarWidthLine
+\newbox\SeminarWidthScratch
+\newif\ifSeminarWidthOverflow
+\newif\ifSeminarWidthDone
+\newcount\SeminarWidthHeight
+\newcount\SeminarWidthBestHeight
+\newcount\SeminarWidthChoice
+% The copied vertical list contains line boxes and interline spacing.
+\newcommand{\SeminarWidthScanLines}{%
+  \ifnum\lastnodetype=-1\else
+    \ifnum\lastnodetype=1
+      \setbox\SeminarWidthLine=\lastbox
+      \dimen0=\leftmarginkern\SeminarWidthLine
+      \dimen2=\rightmarginkern\SeminarWidthLine
+      \setbox\SeminarWidthScratch=\hbox to\wd\SeminarWidthLine{\kern\dimen0\unhbox\SeminarWidthLine\kern\dimen2}%
+      \ifnum\badness=1000000 \global\SeminarWidthOverflowtrue\fi
+    \else\ifnum\lastnodetype=11 \unskip
+    \else\ifnum\lastnodetype=12 \unkern
+    \else\ifnum\lastnodetype=13 \unpenalty
+    \else
+      \global\SeminarWidthOverflowtrue \let\SeminarWidthScanLines\relax
+    \fi\fi\fi\fi
+    \expandafter\SeminarWidthScanLines
+  \fi
+}
+\newcommand{\SeminarWidthStartCell}{\setbox\SeminarWidthCell=\vbox\bgroup\hfuzz=\maxdimen}
+\newcommand{\SeminarWidthEndCell}{%
+  \par\egroup
+  \setbox\SeminarWidthScratch=\vbox{\hfuzz=\maxdimen\unvcopy\SeminarWidthCell\SeminarWidthScanLines}%
+  \unvbox\SeminarWidthCell
+}
+\newcommand{\SeminarWidthMeasure}[2]{%
+  \ifSeminarWidthDone\else
+    \SeminarWidthOverflowfalse
+    \begingroup
+      \hbadness=10000 \vbadness=10000 \hfuzz=\maxdimen
+      \sbox{\SeminarTableBox}{\SeminarTableParagraphs#2}%
+      \ifdim\wd\SeminarTableBox>\linewidth
+        \global\SeminarWidthOverflowtrue
+      \fi
+      % A multipage table can exceed the range of a TeX dimension.
+      % Sum its components as integer counts in increments of 1/1024 pt.
+      \SeminarWidthHeight=\numexpr\number\ht\SeminarTableBox/64+\number\dp\SeminarTableBox/64\relax
+      \ifnum\SeminarWidthHeight<0 \SeminarWidthOverflowtrue\fi
+      \ifSeminarWidthOverflow\else
+        \ifnum\SeminarWidthHeight<\SeminarWidthBestHeight
+          \global\SeminarWidthBestHeight=\SeminarWidthHeight
+          \global\SeminarWidthChoice=#1\relax
+        \fi
+        \ifnum#1=0\relax
+          \dimen0=\dimexpr\vsize-\LTpre-\LTpost\relax
+          \ifnum\SeminarWidthHeight<\numexpr\number\dimen0/64\relax
+            \global\SeminarWidthDonetrue
+          \fi
+        \fi
+      \fi
+    \endgroup
+  \fi
+}
+\newcommand{\SeminarWidthReset}{%
+  \par\SeminarWidthDonefalse\SeminarWidthChoice=0\relax\SeminarWidthBestHeight=2147483647\relax
+}

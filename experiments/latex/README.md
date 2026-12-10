@@ -27,7 +27,9 @@ layout settings only and is specific to the table order used in the benchmark.
 The exporter parses the JSON as data.
 Without a profile, the exporter estimates which tables benefit from landscape
 and uses Pandoc's column allocations as the starting point for automatic
-compact-column sizing.
+compact-column sizing. For simple fixed-width tables, TeX can select a shorter
+allocation after measuring the current widths and alternatives. It retains a
+current layout that fits on one page without cell overflow.
 Longtable handles repeated headers and breaks between rows.
 
 The tuned exporter uses native LaTeX heading and paragraph pagination. The
@@ -900,3 +902,55 @@ cell overflow. The next question is whether the probe can detect that
 overflow with TeX's own line measurements while retaining native
 longtable flow. The test can start with ordinary in-export measurement
 on each pass given the timing result for .aux reuse.
+
+## TeX selection among preprocessed column allocations
+
+The profile-free exporter now offers two alternative allocations for simple
+fixed-width tables. Both leave the existing compact columns in place and
+share the remaining space using either text volume or its square root, two
+distributions also used by the Typst template. TeX retains a clean baseline
+that fits on one page. Otherwise it chooses the shortest measured candidate
+that fits without cell overflow and renders it as a normal longtable. The
+baseline remains the fallback when the writer's table structure is unsuitable
+or none of the candidates pass. The JSON comparison control bypasses selection.
+
+The fit check repacks the actual paragraph lines at their assigned widths
+and retains XeTeX's original protrusion kerns. Testing only the outer
+tabular dimensions missed overflow in a fixed-width column. With the new
+check, TeX rejected the shorter candidates for the synthetic inline-code
+case and chose the one that retained the identifier on a single line
+without an overfull box. Probes that exceed a page are compared using
+integer height units. The initial TeX dimension sum overflowed on a
+160-row fixture, while the integer sum rendered it and its 320- and
+640-row variants with every row present.
+
+The synthetic portrait and reordered landscape fixtures each went from
+two pages to one. The fitting table, public example, original Markdown
+thesis summary, static LISS methodology with displayed code, technology
+report and economics term paper preserved their extracted text and page
+breaks. The existing warnings in the economics term paper were unchanged.
+The LISS export did not execute analysis code.
+
+On the lesson plan, the sequence table went from six landscape pages to
+three. The profile-free output went from 26 pages with eleven landscape
+pages to 23 pages with eight. Both duration phrases stayed together.
+The matrix heading and scoring key remained on page 3, the sequence
+heading stayed above its table on page 13, and the headers repeated.
+The short table stayed whole on page 21 in landscape, so portrait
+continuation remains the outstanding placement check. TeX produced no
+overfull boxes and the PDF word boxes showed no substantial overlap or
+extension past the page edges. The font set was unchanged. For equivalent
+landscape choices, the matched LaTeX control and optimized Typst still
+used 21 and 23 pages respectively, with six landscape pages each.
+
+Five interleaved end-to-end runs gave medians of 1.31 s for the
+profile-free baseline, 1.42 s for measured widths, and 1.31 s for the
+matched LaTeX control. Both profile-free LaTeX versions used two normal
+Tectonic passes. Optimized Typst took 1.45 s against 0.78 s without its
+pagination optimizer, or 1.86× against the 2.1× limit.
+
+Next question. Use the same cell-overflow check when comparing portrait
+and landscape width candidates. Check whether the shorter sequence and
+the intact portrait short table can coexist using general defaults,
+including on tables whose wider page is necessary for an unbreakable
+cell. Keep Typst as the production default and the recurring work paused.
