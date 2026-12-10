@@ -7,6 +7,16 @@ local function render(blocks)
   return pandoc.write(pandoc.Pandoc(blocks), "latex")
 end
 
+local function style_cell_text(blocks, paragraph)
+  -- Pandoc typesets the note body outside the cell.
+  return blocks:walk({
+    traverse = "topdown",
+    Plain = paragraph,
+    Para = paragraph,
+    Note = function(note) return note, false end,
+  })
+end
+
 local function style_headers(rows)
   local function bold(block)
     block.content = pandoc.Inlines({pandoc.Strong(block.content)})
@@ -14,7 +24,7 @@ local function style_headers(rows)
   end
   for _, row in ipairs(rows) do
     for _, cell in ipairs(row.cells) do
-      cell.contents = cell.contents:walk({Plain = bold, Para = bold})
+      cell.contents = style_cell_text(cell.contents, bold)
     end
   end
 end
@@ -52,7 +62,7 @@ local function measure_first_words(tbl)
   local function apply(rows)
     for _, row in ipairs(rows) do
       for _, cell in ipairs(row.cells) do
-        cell.contents = cell.contents:walk({Plain = paragraph, Para = paragraph})
+        cell.contents = style_cell_text(cell.contents, paragraph)
       end
     end
   end
@@ -629,10 +639,7 @@ local function prepare_table(block, spec)
   for _, body in ipairs(block.bodies) do
     for _, row in ipairs(body.body) do
       for _, cell in ipairs(row.cells) do
-        cell.contents = cell.contents:walk({
-          Plain = prefer_delimited_phrases,
-          Para = prefer_delimited_phrases,
-        })
+        cell.contents = style_cell_text(cell.contents, prefer_delimited_phrases)
       end
     end
   end

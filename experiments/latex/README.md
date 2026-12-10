@@ -1566,3 +1566,47 @@ Next, check footnotes and their targets across continued tables and
 orientation changes, using the converted thesis as a prose-note
 control. Verify how native longtable handles a note on a later
 page before touching the probes that currently exclude notes.
+
+## Keep table typography out of footnote bodies
+
+The continued-table audit used a portrait table with one body note
+on its second page and two landscape variants with a header or
+caption note plus a later body note. Native Pandoc 3.13 and Tectonic
+ran at A4, 25.4 mm margins and 11 pt Libertinus Serif, with the same
+landscape boundary for the rotated variants. The single table note
+and surrounding prose notes had sequential numbers and valid PDF
+targets. In both multi-note variants, all printed note numbers and
+bodies were present, but the first table-note link had no PDF
+destination. Stock Pandoc/Tectonic reproduced that link failure.
+There were no overfull boxes in these fixtures.
+
+The previous exporter also applied table-header bolding and
+cell-only line-breaking adjustments inside the notes. The table
+styling walk now skips note bodies. The header marker keeps its
+header formatting, while the note body uses native footnote
+typography and retains explicit source emphasis. The rendered
+landscape example confirmed regular weight for the header note,
+with the same numbering and pages. The regression checks the
+generated TeX for both header and body notes. It keeps existing
+measurement eligibility and Pandoc's handling of footnote targets.
+
+The converted thesis and the original Markdown thesis summary
+were checked separately. Both prose-note links in the converted
+thesis resolved. The public example, both thesis versions, the
+static LISS cases and two other academic documents kept their page
+counts, word boxes and width diagnostics. All 45 tests passed.
+
+The three lesson-plan placements and repeated headers matched the
+previous exports. The checked pages were raster-identical, with no
+substantial word-box overlap or out-of-page text. Profile-free LaTeX
+used 22 pages and seven landscape pages. The matched LaTeX control
+and optimized Typst used 21 and 23 pages respectively, each with
+six landscape pages. LaTeX rotates the A4 page box and Typst uses a
+landscape A4 page box. Four interleaved runs gave medians of 1.407 s
+for the candidate and 1.418 s for the prior exporter. Optimized
+Typst took 1.401 s against 0.742 s without optimization, or 1.89×
+against the 2.1× limit.
+
+The next question is whether a supported Pandoc or LaTeX mechanism
+can give every split footnote mark its own destination in a continued
+table, while retaining the printed numbers and note placement.
