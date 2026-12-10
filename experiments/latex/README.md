@@ -1000,3 +1000,33 @@ overlapped by the check's criterion of more than half the smaller
 box and at least 2 pt in each direction. These observations cover text
 geometry and the public example's cover, lists, and references. They
 are not a full visual or typographic review.
+
+### Visual review and local raster checks
+
+Reviewed all pages of the public example and the original published thesis
+summary in both backends. Reran the public example with the supplied
+bibliography, which resolved the citations in both PDFs and kept the page
+counts at three and four. The visual differences remained. LaTeX prints
+the contents above the shared cover, uses a tighter ruled table, and omits
+the requested figure and table lists. The raw Typst cross-references leave
+blanks in the LaTeX sentence. Typst presents the intended cover order,
+table heading style and quotation rule, and includes the lists. It leaves
+the List of Tables heading at the bottom of page 3 and puts the entry on
+page 4. In the thesis summary, LaTeX prints the frontmatter title, author,
+and date without a cover flag. Typst starts directly with the body.
+
+Measured the rendered pages locally for the private inputs and the lesson
+plan. The LaTeX PDFs for LISS results and conclusion had dark pixels within
+one 216-dpi pixel of the right page edge in the affected lines. The inline
+methodology line visibly intrudes into the margin. The technology report
+has a sparse last page in both layouts. The profile-free lesson plan also
+has a short portrait page between two landscape sections near the end.
+The same section of the optimized Typst export keeps the short table on
+the portrait page and fills more of that page. The private checks used
+raster geometry and word locations. Private pages stayed local.
+
+The visual evidence favors retaining Typst as the default. The LaTeX
+candidate now chooses useful widths and preserves some metadata that
+Typst omits. It still needs the portrait continuation, the public
+frontmatter features, and a native solution for visible prose and code
+overflow before judging overall layout parity.
