@@ -265,3 +265,26 @@ and 0.955 s for unoptimized Typst. Typst overhead was 1.86×, within 2.1×.
 Next question. Can the ragged-right adjustment be scoped to cells where
 native spacing produces the demonstrated break, while preserving the general
 preference for breaks outside quoted and bracketed phrases?
+
+## Export-time audit
+
+The exporter uses Tectonic 0.17.0. In five interleaved runs on the local
+lesson plan, the first prototype and current exporter both had a 1.31 s
+median (1.25–1.57 s and 1.27–1.45 s respectively). Both produced 21 pages.
+Producing standalone TeX without invoking the engine took 0.18 s median.
+The current exporter with the fixed short-table reservation was 1.30 s.
+These same-session results show that the engine dominates the runtime and
+do not establish a slowdown from the layout changes.
+
+Tectonic reran TeX when the auxiliary file changed. Forcing one pass dropped
+the median to 0.80 s. The local lesson plan had the same laid-out text, but
+that pass warned about table column widths, labels and PDF page labels, and
+the public example lost its table of contents entries. Keep normal reruns.
+
+In a direct Tectonic probe, preserving intermediates in a scratch directory
+reduced an unchanged rerun from 1.19 s to 0.66 s. With a heading edit, Tectonic
+detected changes and reran, and the final laid-out text matched a clean build
+of that edit. This is a potential speedup for repeated drafts, separate from
+first-export performance. Persistent auxiliaries would need document-local
+storage and isolation between concurrent exports. This audit leaves the
+exporter unchanged.
