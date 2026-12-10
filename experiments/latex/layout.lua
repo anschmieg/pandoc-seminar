@@ -102,7 +102,7 @@ local function prefer_delimited_phrases(block)
   return block
 end
 
-local function cover(meta, blocks)
+local function cover(meta)
   if not meta.cover then return end
   local fields = pandoc.Blocks({})
   for _, key in ipairs({"title", "author", "date", "institution", "department", "cover-content"}) do
@@ -127,11 +127,13 @@ local function cover(meta, blocks)
     meta.author = nil
   end
   local dedicated = meta.cover == true
-  blocks:insert(latex(dedicated and "\\pagenumbering{gobble}\\begin{titlepage}" or "\\begingroup"))
-  blocks:insert(latex("\\begin{center}\\vspace*{1cm}"))
-  blocks:insert(latex(render(fields)))
-  blocks:insert(latex("\\end{center}"))
-  blocks:insert(latex(dedicated and "\\end{titlepage}\\pagenumbering{arabic}" or "\\endgroup"))
+  return table.concat({
+    dedicated and "\\pagenumbering{gobble}\\begin{titlepage}" or "\\begingroup",
+    "\\begin{center}\\vspace*{1cm}",
+    render(fields),
+    "\\end{center}",
+    dedicated and "\\end{titlepage}\\pagenumbering{arabic}" or "\\endgroup",
+  }, "\n")
 end
 
 local function table_width(count, landscape)
@@ -651,7 +653,12 @@ function Pandoc(doc)
   end
 
   local blocks = pandoc.Blocks({})
-  cover(doc.meta, blocks)
+  local cover_source = cover(doc.meta)
+  if FORMAT:match("[^/\\\\]+$") == "seminar-latex.lua" then
+    doc.meta["seminar-latex-cover"] = cover_source
+  elseif cover_source then
+    blocks:insert(latex(cover_source))
+  end
   for index, block in ipairs(doc.blocks) do
     if starts[index] then blocks:insert(latex("\\begin{landscape}")) end
     local spec = tables[index]

@@ -1055,3 +1055,33 @@ Pandoc's table of contents while preserving the native include-before
 inputs. The lists leave table pagination and the previous 2.1× Typst
 overhead check unchanged. The portrait continuation and prose overflow
 findings remain open.
+
+## Cover before Pandoc's contents
+
+The LaTeX exporter now hands its cover to Pandoc's native frontmatter
+through a thin Lua writer. The writer prepends the cover to
+`include-before` and delegates the document and template to Pandoc's
+LaTeX writer. It preserves the order of multiple `--include-before-body`
+files and the native precedence of those files over YAML includes.
+The stock template still handles the contents, title without a custom
+cover, and page numbering. The explicit Pandoc `--to=latex` override
+bypasses this writer and retains the old body placement.
+[Pandoc custom writer API](https://pandoc.org/custom-writers.html)
+
+The public example now puts the shared cover before the contents. Its
+three pages and native table and figure lists are intact. The technology
+report remains six pages and only its first page changed. The other
+eight corpus PDFs and both LaTeX lesson-plan controls kept identical
+word positions and page breaks. The public Typst source from the
+feature checkout was byte-identical to the previous version. The
+tests cover a shared cover with a YAML include, a dedicated cover with
+two command-line includes, and a disabled cover. All 31 tests passed.
+
+Four interleaved lesson-plan runs gave median LaTeX times of 1.435 s
+before and 1.465 s after. Optimized Typst took 1.525 s against 0.795 s
+with pagination optimization disabled, or 1.92× against the 2.1× limit.
+
+Next frontmatter question. Check whether a constrained conversion of
+existing figure and table references can preserve the original Markdown
+without accepting arbitrary backend-specific markup. The portrait
+continuation and prose overflow findings remain open.

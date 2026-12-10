@@ -10,7 +10,8 @@ function Pandoc(doc)
  local tables,figures=enabled('list-of-tables'),enabled('list-of-figures')
  local placement=meta['list-placement'] and pandoc.utils.stringify(meta['list-placement']) or 'back'
  if placement~='front' and placement~='back' then error('list-placement must be front or back') end
- local format=FORMAT=='latex' and 'latex' or 'typst'
+ local latex_writer=FORMAT=='latex' or FORMAT:match('[^/\\\\]+$')=='seminar-latex.lua'
+ local format=latex_writer and 'latex' or 'typst'
  if format=='latex' then
   -- The native Pandoc template already renders explicitly enabled lot/lof.
   local variables=PANDOC_WRITER_OPTIONS.variables
