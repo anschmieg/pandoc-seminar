@@ -706,3 +706,43 @@ Next question. Run a profile-free corpus acceptance comparison, separating
 defects that affect ordinary academic documents from the remaining
 lesson-plan-specific width decisions. Identify a migration blocker only
 where both a visible problem and a representative input reproduce it.
+
+## Acceptance and migration decision
+
+Keep Typst as the installed default and retain the LaTeX prototype on its
+feature branch. The current LaTeX defaults do not yet meet the profile-free
+layout goal. The comparison profile remains a control rather than an
+author-facing requirement to adopt.
+
+Without a layout profile, LaTeX compiled all ten corpus inputs, including
+the public example and two variants of the same methodology source. Five
+had remaining overfull boxes. The public example, thesis summary, static
+introduction, displayed-code methodology variant, and technology report
+were warning-free. The other cases included bounded table cells, inline
+code, and Quarto chunk syntax rendered as prose. The results and conclusion
+warnings largely reproduced in Pandoc/Tectonic controls. The static Quarto
+checks did not execute analysis code. Typst compiled eight inputs; the
+converted thesis had a Typst content-type error and the exported term paper
+had unresolved labels. Neither backend cleared every corpus check.
+
+On the matched lesson-plan comparison, LaTeX used 21 pages, optimized Typst
+used 23, and both used the same six landscape pages. The three key placement
+checks passed in both. Without the profile, LaTeX used 26 pages and eleven
+landscape pages. The time sequence took six landscape pages instead of
+three, and the short table rotated rather than continuing on a portrait
+page. That difference remains visible despite the fixes for clipping and
+small alignment warnings. The broader width-transfer trial did not produce
+a page savings across other table shapes, so it remains diagnostic only.
+
+In four interleaved timing runs, median end-to-end times were 1.365 s for
+profile-free LaTeX, 1.375 s for LaTeX with the comparison profile, 1.560 s
+for optimized Typst, and 0.855 s for Typst without optimization. The Typst
+overhead was 1.82×, within 2.1×. Profile-free LaTeX used different page
+geometry, so only the matched LaTeX timing is a like-for-like comparison.
+Neither backend had a timing result that changes the migration decision.
+
+Pause the recurring experiment here. Reopen it if we have a general
+profile-free solution that can preserve appropriate portrait and
+landscape choices on the regression layout and clear meaningful corpus
+failures without author-specific width profiles. All private fixtures and
+benchmark outputs stay local.
