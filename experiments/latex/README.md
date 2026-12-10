@@ -345,3 +345,38 @@ Next question. The lesson-sequence table retains equal Pandoc widths without
 the comparison profile and takes six landscape pages instead of three.
 Can a native LaTeX column-allocation control reduce that count, without a
 new document-specific sizing rule?
+
+## Native tabulary allocation control
+
+Tested [tabulary](https://ctan.org/pkg/tabulary), which allocates width in
+proportion to natural cell widths. A local TeX probe measured the exact lesson
+sequence cells with its `L` columns, then transferred the measured fractions
+to the existing longtable. This kept the actual pagination and header behavior
+constant. A second probe used tabulary's built-in 50 pt minimum. The probes
+changed only the seven-column sequence table. The other tables, orientation,
+lead-ins, font, margins and short-table handling were held fixed.
+
+| Allocation for the sequence | Sequence pages | Document pages | Overfull boxes |
+| --- | ---: | ---: | ---: |
+| Equal Pandoc widths | 6 | 24 | 0 |
+| Native tabulary defaults | 3 | 21 | 34 |
+| Tabulary with 50 pt minimum | 4 | 22 | 5 |
+| Manual comparison widths | 3 | 21 | 0 |
+
+Native tabulary assigned about 17 pt to the time column and 31 pt to the
+phase column. The render showed overlap, with an overfull box as wide as
+41.20 pt beyond its cell width. The minimum improved those two allocations
+but still showed overflow of up to 21.83 pt and added a landscape page.
+All cases retained the matrix lead-in, the sequence heading, and the intact
+short table. The matched Typst comparison used six landscape pages and
+23 pages total. The manual profile remains the usable LaTeX control.
+
+Four interleaved direct TeX renders had medians of 1.160 s for equal widths,
+1.190 s for unmodified tabulary widths, 1.160 s with the minimum, and 1.125 s
+for the manual profile. These LaTeX figures exclude Pandoc and the separate
+width probe. The corresponding end-to-end Typst medians were 1.690 s
+optimized and 0.825 s unoptimized (2.05×, within 2.1×).
+
+This test leaves the exporter unchanged. Next question. Can TeX measure
+usable lower bounds for compact labels and time ranges and preserve the
+benefit of content-based allocation on the other columns?
