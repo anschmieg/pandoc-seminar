@@ -288,3 +288,27 @@ of that edit. This is a potential speedup for repeated drafts, separate from
 first-export performance. Persistent auxiliaries would need document-local
 storage and isolation between concurrent exports. This audit leaves the
 exporter unchanged.
+
+## Scoped ragged-right slack
+
+Ordinary table prose again uses ragged2e's default line-end stretch. The
+additional stretch is applied only where the exporter found a breakable
+space inside a quoted or bracketed phrase and the cell is already ragged
+right. Centered and right-aligned cells retain their alignment settings.
+The same adjustment applies inside the scratch table measurements.
+
+The public example compiled and the measured-row regression passed. The
+synthetic fixture kept both durations together and retained the quoted phrases
+in left-aligned and centered cells. The local lesson plan kept both duration
+breaks and all three placement checks. LaTeX retained 21 pages and six
+landscape pages, matching the table-wide control's page count and orientation.
+Optimized Typst used 23 pages and the same six landscape pages. The reviewed
+tables retained repeated headers and showed no overlap or overfull boxes.
+
+Four alternating runs gave median times of 1.345 s for scoped LaTeX,
+1.350 s for the table-wide control, 1.695 s for optimized Typst, and 0.845 s
+for unoptimized Typst. Typst overhead was 2.01×, within 2.1×.
+
+Next question. Which profile-free table widths cause the observed overflow
+or unnecessary rotation in the local regression, and which of those can
+Pandoc or LaTeX handle with native column allocation?

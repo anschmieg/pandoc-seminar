@@ -24,6 +24,8 @@ local closing_marks = {
   ["“"] = "”", ["‘"] = "’", ["„"] = "“", ["‚"] = "‘",
   ["«"] = "»", ["»"] = "«", ["‹"] = "›", ["›"] = "‹",
 }
+local phrase_break = "\\penalty250\\relax\\space{}"
+local phrase_slack = "\\SeminarPhraseSlack{}"
 
 local function prefer_delimited_phrases(block)
   local groups, breaks = {}, {}
@@ -57,8 +59,9 @@ local function prefer_delimited_phrases(block)
   local inlines = block.content
   scan(inlines)
   for _, gap in ipairs(breaks) do
-    gap.inlines[gap.index] = pandoc.RawInline("latex", "\\penalty250\\relax\\space{}")
+    gap.inlines[gap.index] = pandoc.RawInline("latex", phrase_break)
   end
+  if #breaks > 0 then inlines:insert(1, pandoc.RawInline("latex", phrase_slack)) end
   block.content = inlines
   return block
 end
@@ -329,7 +332,7 @@ local function can_measure_table(tbl)
           Inline = function(inline)
             if not measurable_inline[inline.t]
               and not (inline.t == "RawInline" and inline.format == "latex"
-                and inline.text == "\\penalty250\\relax\\space{}") then
+                and (inline.text == phrase_break or inline.text == phrase_slack)) then
               safe = false
             end
           end,

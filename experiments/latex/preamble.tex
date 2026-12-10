@@ -9,10 +9,18 @@
 ]
 % Use the same paragraph settings when measuring and typesetting the table.
 \newcommand{\SeminarTableParagraphs}{%
-  \setlength{\RaggedRightRightskip}{0pt plus 3em}%
   \let\raggedright\RaggedRight
 }
 \AddToHook{env/longtable/begin}{\SeminarTableParagraphs}
+
+% Keep the ragged2e defaults in ordinary and non-left-aligned cells.
+\newcommand{\SeminarPhraseSlack}{%
+  \edef\SeminarCellSkip{\the\rightskip}%
+  \edef\SeminarDefaultSkip{\the\RaggedRightRightskip}%
+  \ifx\SeminarCellSkip\SeminarDefaultSkip
+    \setlength{\rightskip}{0pt plus 3em}%
+  \fi
+}
 
 \newsavebox{\SeminarTableBox}
 \newif\ifSeminarTallRow
