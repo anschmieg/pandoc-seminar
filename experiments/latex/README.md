@@ -1360,3 +1360,35 @@ wide tables. Production continues to use Typst while this work proceeds.
 The next layout question is whether the remaining extra break for a
 landscape section stems from orientation or surrounding flow, and
 whether a representative second case reproduces the problem.
+
+## Blank-page fit versus the surrounding flow
+
+Two short tables on the lesson plan fit a blank portrait page at
+their existing widths. Their measured heights, including longtable
+spacing, were about 531 and 436 pt. Both exceed the existing 420 pt
+short-table limit. The current landscape choice keeps each table and
+its lead-in together.
+
+A scratch control accepted any clean blank-page portrait fit and
+let tables above the short-table limit flow normally. It used 21
+pages and five landscape pages, compared with 22 and seven for the
+current exporter. Both newly portrait tables split across two pages.
+Reserving their full measured space kept both tables whole and
+returned the total to 22 pages, with five in landscape. The matrix
+and sequence retained their headings and repeated headers.
+
+The same trade-off reproduced on a five-row synthetic table. It
+fit on one portrait page with following prose when the page started
+empty. With preceding material, the trial split its rows across
+two portrait pages. The current exporter kept the rows and lead-in
+together on a landscape page in a three-page export. The regression
+checks that the rows and lead-in share a page, allowing a future
+improvement in page count or orientation.
+
+Four interleaved runs gave medians of 1.435 s for the current
+exporter and 1.410 s for the blank-page-fit trial. Optimized Typst
+took 1.435 s against 0.770 s without optimization, or 1.86×
+against the 2.1× limit. Keep the current policy. The next comparison
+should broaden the academic corpus with independent, genuinely
+wide tables and assess whether any remaining rotation or overflow
+failure repeats beyond the lesson plan.
