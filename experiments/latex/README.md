@@ -679,3 +679,30 @@ paragraph and test whether a standard LaTeX inline verbatim command
 preserves the literal code and formatting while avoiding the overflow.
 If a native treatment does not generalize, prefer presenting longer
 examples as display code during source preparation.
+
+## Inline code and a display-code corpus control
+
+The remaining methodology warning is in ordinary prose next to two
+genuine bold Pandoc Code nodes. A synthetic paragraph with comparable
+code calls and bold formatting fit with Pandoc's standard LaTeX output.
+On the original fixture, fvextra's inline Verb with space breaks left the
+57.60 pt warning. Allowing punctuation breaks removed it, as did allowing
+arbitrary breaks in a separate control. This is too little evidence to
+replace Pandoc's inline code writer across headings, links, and prose.
+
+A local source-preparation variant promotes the two example calls to
+displayed code without changing their text or executing them. It renders
+in six pages with no overfull boxes. The private corpus manifest now lists
+it alongside the inline version so both remain available. No original
+source or exporter default changed.
+
+The public example compiled and the local lesson plan passed the matrix,
+sequence heading, and short-table checks. With matched landscape choices,
+LaTeX retained 21 pages and six landscape pages and optimized Typst had
+23 pages with the same six landscape pages. No exporter change was
+benchmarked in this run.
+
+Next question. Run a profile-free corpus acceptance comparison, separating
+defects that affect ordinary academic documents from the remaining
+lesson-plan-specific width decisions. Identify a migration blocker only
+where both a visible problem and a representative input reproduce it.
