@@ -164,13 +164,13 @@ cover-content: |
 ---
 ```
 
-With custom content, the cover fields use fixed spacing so the extra material
-can flow across pages. Cover headings stay out of the table of contents.
-A separate cover ends before the contents or body begins. A shared cover
-lets the contents start wherever space allows, and a long table of contents
-can continue onto further pages. With the contents switched off, the body
-can follow a shared cover on the same page. When the cover is disabled, the
-fenced Div stays in the body and the YAML field is ignored.
+Custom content sits near the bottom of a separate cover when it fits. On a
+shared cover with a table of contents, both sit together near the bottom.
+Long content can flow across pages, and cover headings stay out of the table
+of contents. On a shared cover with the contents switched off, the custom
+content follows the cover details so the body can start on the same page.
+When the cover is disabled, the fenced Div stays in the body and the YAML
+field is ignored.
 
 ## Cover groups and long tables
 

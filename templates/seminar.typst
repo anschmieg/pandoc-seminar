@@ -343,6 +343,9 @@ $endif$
 ]
 $if(cover-content)$
 #v(1em, weak: true)
+#if academic-cover == "true"$if(toc)$ or academic-cover == "shared"$endif$ {
+  v(1fr, weak: true)
+}
 #{
   set heading(outlined: false, numbering: none)
   [
