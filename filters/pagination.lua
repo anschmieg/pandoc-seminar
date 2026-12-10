@@ -88,12 +88,49 @@ local function mark_block(block, index)
   return blocks, unit > 0
 end
 
+local function table_leads(blocks, index)
+  local last = index - 1
+  local preceding = blocks[last]
+  if preceding and preceding.t == "RawBlock" and preceding.format == "typst" then
+    local raw = preceding.text:match("^%s*(.-)%s*$")
+    if raw == "#pagebreak()" or raw == "#pagebreak(weak: true)" then last = last - 1 end
+  end
+
+  local first, chars, heading = last + 1, 0, nil
+  for i = last, math.max(1, last - 4), -1 do
+    local block = blocks[i]
+    if block.t == "Header" then
+      heading = i
+    elseif block.t == "Para" then
+      chars = chars + utf8.len(pandoc.utils.stringify(block))
+      if chars > 600 then break end
+    else
+      break
+    end
+    first = i
+  end
+
+  local leads = {}
+  for i = heading or first, last do leads[#leads + 1] = i end
+  return leads
+end
+
 function Pandoc(doc)
   if FORMAT ~= "typst" or doc.meta["seminar-pagination"] ~= true then
     return doc
   end
 
   local marked, tracked, openings, claimed = {}, {}, {}, {}
+  local leads, delimited = {}, {}
+  for index, block in ipairs(doc.blocks) do
+    if block.t == "Table" then
+      local preceding = table_leads(doc.blocks, index)
+      if #preceding > 0 then
+        leads[index], delimited[index] = preceding, true
+        for _, lead in ipairs(preceding) do delimited[lead] = true end
+      end
+    end
+  end
   for index, block in ipairs(doc.blocks) do
     if block.t == "Header" then
       block.content:insert(1, pandoc.RawInline("typst", marker(index, 0, 0, "heading")))
@@ -127,7 +164,18 @@ function Pandoc(doc)
         marker(index, 0, 0, "candidate", opening), index
       )))
     end
+    if leads[index] then
+      for _, lead in ipairs(leads[index]) do
+        blocks:insert(pandoc.RawBlock("typst", marker(index, 0, 0, "table-lead", lead)))
+      end
+    end
+    if delimited[index] then
+      blocks:insert(pandoc.RawBlock("typst", string.format("// seminar-begin %d", index)))
+    end
     blocks:extend(contents)
+    if delimited[index] then
+      blocks:insert(pandoc.RawBlock("typst", string.format("// seminar-end %d", index)))
+    end
   end
   doc.blocks = blocks
   return doc

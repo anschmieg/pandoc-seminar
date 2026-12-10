@@ -7,17 +7,29 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 LOOKAHEAD = 2
 MAX_TRIALS = 12
 POSITION_TOLERANCE = 0.1  # PDF points
-PROBE = """(
-  pages: query(<seminar-pagination-pages>).first().value,
-  anchors: query(<seminar-pagination-anchor>).map(
-    it => (key: it.value, position: it.location().position())
-  ),
-)"""
+BLOCK_SOURCE = re.compile(
+    r"^// seminar-begin (\d+)\n(.*?)^// seminar-end \1$", re.MULTILINE | re.DOTALL,
+)
+PROBE = """{
+  // An outline can reproduce a heading's body, including its marker.
+  // Read these markers directly from the actual heading elements.
+  let headings = query(heading).map(it => {
+    let first = if it.body.has("children") { it.body.children.first() }
+    if first != none and first.func() == metadata and first.value.kind == "heading" {
+      (key: first.value, position: it.location().position())
+    }
+  }).filter(it => it != none)
+  let anchors = query(<seminar-pagination-anchor>)
+    .filter(it => it.value.kind != "heading")
+    .map(it => (key: it.value, position: it.location().position()))
+  (pages: query(<seminar-pagination-pages>).first().value, anchors: anchors + headings)
+}"""
 SHARED_OPTIONS = {
     "--root", "--input", "--font-path", "--package-path", "--package-cache-path",
     "--creation-timestamp", "--jobs", "-j", "--features", "--diagnostic-format",
@@ -74,12 +86,16 @@ class Layout:
         self.positions = {}
         self.groups = {}
         self.openings = {}
+        self.table_leads = {}
         block_pages = {}
         for item in data["anchors"]:
             key, position = item["key"], item["position"]
             block, unit, kind = key["block"], key["unit"], key["kind"]
             if kind == "candidate":
                 self.openings[block] = key["opening"]
+                continue
+            if kind == "table-lead":
+                self.table_leads.setdefault(block, set()).add(key["opening"])
                 continue
             identifier = (block, unit, kind)
             page = position["page"]
@@ -106,6 +122,10 @@ class Layout:
     def page(self, block, kind):
         positions = self.positions.get((block, 0, kind), ())
         return positions[0][0] if len(positions) == 1 else None
+
+    def span(self, block):
+        heading = self.page(block, "heading")
+        return (heading, heading) if heading is not None else self.spans.get(block)
 
 
 def points(value):
@@ -195,7 +215,77 @@ def choose_breaks(engine, source, options):
         if improves(current, trial, candidate, opening):
             accepted.append(candidate)
             current = trial
-    return accepted
+    return accepted, current
+
+
+def with_table_leads(source, moves):
+    """Relocate complete Pandoc output blocks without re-rendering them."""
+    blocks = {int(match[1]): match[2] for match in BLOCK_SOURCE.finditer(source)}
+    moved = {block for leads in moves.values() for block in leads}
+
+    def replace(match):
+        block = int(match[1])
+        if block in moved:
+            return ""
+        if block not in moves:
+            return match[0]
+        lead = "\n\n".join(blocks[index].strip() for index in moves[block])
+        table = match[2].strip()
+        landscape = "#academic-landscape-table["
+        if table.startswith(landscape):
+            return f"#academic-landscape-table(lead: [\n{lead}\n])[{table[len(landscape):]}"
+        return f"#pagebreak(weak: true)\n\n{lead}\n\n{table}"
+
+    return BLOCK_SOURCE.sub(replace, source)
+
+
+def keeps_table_layout(current, trial, table, leads):
+    span = current.spans[table]
+    if trial.pages > current.pages or trial.spans.get(table) != span:
+        return False
+    if any(trial.span(block) != (span[0], span[0]) for block in leads):
+        return False
+    for key in current.positions.keys() | trial.positions.keys():
+        if key[0] != table and key[0] not in leads:
+            if not matches(current.positions.get(key, ()), trial.positions.get(key, ())):
+                return False
+    return True
+
+
+def choose_table_leads(engine, source, variant, options, breaks, current):
+    original = Path(source).read_text(encoding="utf-8")
+    moves = {}
+    trials = 0
+    for table, eligible in sorted(current.table_leads.items()):
+        if trials == MAX_TRIALS:
+            break
+        span = current.spans.get(table)
+        if not span or span[0] == 1:
+            continue
+        leads = sorted(eligible)
+        # Try the largest contiguous suffix on the preceding page first.
+        for offset, first in enumerate(leads):
+            if trials == MAX_TRIALS:
+                break
+            suffix = leads[offset:]
+            if any(current.span(block) != (span[0] - 1, span[0] - 1) for block in suffix):
+                continue
+            if current.page(first - 1, "heading") == span[0] - 1:
+                continue  # Keep a heading with its opening material.
+            trials += 1
+            proposed = {**moves, table: suffix}
+            variant.write_text(with_table_leads(original, proposed), encoding="utf-8")
+            try:
+                trial = probe(engine, str(variant), options, breaks)
+            except (ValueError, KeyError, TypeError, subprocess.CalledProcessError):
+                continue
+            if keeps_table_layout(current, trial, table, suffix):
+                moves = proposed
+                current = trial
+                break
+    if moves:
+        variant.write_text(with_table_leads(original, moves), encoding="utf-8")
+    return len(moves)
 
 
 def find_typst():
@@ -221,7 +311,23 @@ def main(args):
         if "<seminar-pagination-pages>" not in Path(source).read_text(encoding="utf-8"):
             return subprocess.call(command)
         options = eval_options(args[1:-2])
-        breaks = choose_breaks(engine, source, options)
+        breaks, layout = choose_breaks(engine, source, options)
+        if layout.table_leads:
+            # Keep the temporary source beside Pandoc's file so Typst resolves
+            # relative resources and imports from the same directory.
+            with tempfile.NamedTemporaryFile(suffix=".typ", dir=Path(source).parent) as file:
+                variant = Path(file.name)
+                moved = choose_table_leads(engine, source, variant, options, breaks, layout)
+                if moved:
+                    print(
+                        f"Seminar pagination improved {len(breaks)} page break(s) "
+                        f"and moved lead-ins onto {moved} table page(s).",
+                        file=sys.stderr,
+                    )
+                    return subprocess.call([
+                        engine, "compile", *selection_input(breaks), *args[1:-2],
+                        str(variant), args[-1],
+                    ])
     except subprocess.CalledProcessError as error:
         print(f"Seminar pagination unavailable; using the original layout.\n{error.stderr.rstrip()}", file=sys.stderr)
     except (OSError, StopIteration, ValueError, KeyError, TypeError) as error:

@@ -3,6 +3,7 @@
 import runpy
 import shutil
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -121,7 +122,7 @@ class PaginationTests(unittest.TestCase):
             document.openings[6] = 7
         probe = Mock(side_effect=[baseline, first, combined])
         with patch.dict(choose_breaks.__globals__, {"probe": probe}):
-            self.assertEqual(choose_breaks("typst", "test.typ", []), [2])
+            self.assertEqual(choose_breaks("typst", "test.typ", []), ([2], first))
         self.assertEqual([call.args[-1] for call in probe.call_args_list], [[], [2], [2, 6]])
 
     @unittest.skipUnless(shutil.which("pandoc"), "Pandoc is required to exercise the Lua filter")
@@ -140,3 +141,53 @@ class PaginationTests(unittest.TestCase):
             engine["eval_options"](["--input=foo=bar", "--root", "here", "--ignore-system-fonts", "--pdf-standard=a-2b"]),
             ["--input", "foo=bar", "--root", "here", "--ignore-system-fonts"],
         )
+
+    @unittest.skipUnless(
+        all(shutil.which(tool) for tool in ("pandoc", "typst", "pdftotext")),
+        "Pandoc, Typst and Poppler are required for an end-to-end layout check",
+    )
+    def test_portrait_lead_ins_keep_headings_and_preserve_the_following_page(self):
+        source = """Opening paragraph.
+
+# Table section
+
+## Summary
+
+A short introduction.
+
+```{{=typst}}
+#pagebreak()
+```
+
+| Category | Description |
+|---|---|
+| A | B |
+
+{separator}
+
+# Following section
+
+This paragraph should not move.
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            for dedicated in (True, False):
+                with self.subTest(dedicated=dedicated):
+                    doc = Path(directory) / "portrait.md"
+                    pdf = doc.with_suffix(".pdf")
+                    separator = "```{=typst}\n#pagebreak()\n```" if dedicated else ""
+                    doc.write_text(source.format(separator=separator), encoding="utf-8")
+                    result = subprocess.run(
+                        [str(REPO / "scripts" / "seminar-paginate"), "--toc", str(doc), "-o", str(pdf)],
+                        capture_output=True, text=True, check=True,
+                    )
+                    pages = subprocess.check_output(["pdftotext", "-layout", str(pdf), "-"], text=True).split("\f")
+                    if dedicated:
+                        self.assertIn("moved lead-ins onto 1 table page(s)", result.stderr)
+                        self.assertNotIn("Table Section", pages[1])
+                        for item in ("Table Section", "Summary", "A short introduction.", "Category"):
+                            self.assertIn(item, pages[2])
+                        self.assertIn("This paragraph should not move.", pages[3])
+                    else:
+                        self.assertNotIn("moved lead-ins", result.stderr)
+                        self.assertIn("Table Section", pages[1])
+                        self.assertIn("This paragraph should not move.", pages[2])

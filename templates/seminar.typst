@@ -119,16 +119,16 @@ $endif$
   bottom-edge: -0.2em,
   fill: rgb("#222222"),
 )
-#set par(leading: 0.5em, spacing: 1.0em, justify: false)
+#set par(leading: 0.5em, spacing: 1.0em, justify: true)
 #show heading: set block(above: 1.25em, below: 0.55em)
 #show heading.where(level: 1): set text(size: 16pt, weight: "bold")
 #show heading.where(level: 2): set text(size: 13pt, weight: "bold")
 #show heading.where(level: 3): set text(size: 11.5pt, weight: "bold")
 #let academic-cell-inset = 6pt
-#set table(inset: academic-cell-inset, stroke: (bottom: 0.4pt + rgb("#bbbbbb")))
+#set table(inset: (x: academic-cell-inset, y: 3pt), stroke: (bottom: 0.4pt + rgb("#bbbbbb")))
 #show table.header: set text(weight: "bold")
 // Favor word boundaries in narrow cells while allowing necessary hyphenation.
-#show table.cell: set par(linebreaks: "optimized")
+#show table.cell: set par(justify: false, linebreaks: "optimized")
 #show table.cell: set text(hyphenate: true, costs: (hyphenation: 40000%))
 
 #let academic-fit-table(profiles, ..cells) = layout(size => {
@@ -210,21 +210,26 @@ $endif$
 
 #show figure.where(kind: table): set block(breakable: true)
 
+#let academic-portrait-table(lead, body) = {
+  if lead != [] { pagebreak(weak: true); lead }
+  body
+}
+
 // Compare the table under the same typography at both A4 content widths.
-#let academic-landscape-table(body) = context {
+#let academic-landscape-table(lead: [], body) = context {
   let short-edge = 210mm - 2 * academic-margin
   let long-edge = 297mm - 2 * academic-margin
   let portrait = measure(body, width: short-edge)
   if portrait.height < 0.6 * long-edge {
-    body
+    academic-portrait-table(lead, body)
   } else {
     let landscape = measure(body, width: long-edge)
     let portrait-pages = calc.ceil(portrait.height / long-edge)
     let landscape-pages = calc.ceil(landscape.height / short-edge)
     if landscape.height <= 0.75 * portrait.height and landscape-pages <= portrait-pages {
-      page(flipped: true, columns: 1, body)
+      page(flipped: true, columns: 1, lead + body)
     } else {
-      body
+      academic-portrait-table(lead, body)
     }
   }
 }

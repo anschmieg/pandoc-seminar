@@ -91,6 +91,14 @@ row and copies of a repeated header count as one unit. Anchor positions are
 compared within 0.1 pt. This checks where the layout resumes without comparing
 every line or graphic.
 
+When a table starts on a new page, the pass also tries moving its immediately
+preceding headings and short introductory text onto that page. It tries the
+longest eligible lead-in first, up to five blocks with 600 characters of prose.
+The table must keep its original first and last pages, every tracked position
+outside the move must match, and the document must fit within its original
+page count. This applies to automatic landscape pages and portrait tables that
+start on a new page.
+
 The pass considers up to 12 alternative breaks, working forward and checking
 each against the layout with any earlier accepted breaks. Typst exports one
 PDF after the trials. The standard `seminar` defaults run without this pass.
@@ -196,9 +204,10 @@ stay compact, and date values stay on one line. If the width estimates cannot
 fit, Typst uses native automatic columns. The search compares a limited set
 of candidates, so unusually long tokens and wide tables can still need review.
 
-Table text favors breaks between words and can hyphenate when needed. Set
-`lang` to match the document for appropriate hyphenation patterns. For example,
-use `lang: de-DE` for German text.
+Body paragraphs are justified. Table cells use ragged-right text with 3 pt
+of padding above and below. Table text favors breaks between words and can
+hyphenate when needed. Set `lang` to match the document for appropriate
+hyphenation patterns. For example, use `lang: de-DE` for German text.
 
 Set `table-preserve-input-widths: true` to honor Pandoc's column widths.
 Tables with spans or complex row headers use Pandoc's native rendering.
