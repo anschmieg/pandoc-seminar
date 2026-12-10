@@ -142,7 +142,7 @@ local function caption_typst(caption)
   return write_markup(caption.long)
 end
 
-local function render_table(t, preserve_widths, allow_landscape)
+local function render_table(t, preserve_widths, allow_landscape, layout_id)
   local n = #t.colspecs
   if n == 0 then return nil end
   -- Pandoc also fills colspecs from pipe-table separator lengths; opt in
@@ -182,7 +182,7 @@ local function render_table(t, preserve_widths, allow_landscape)
   if preserve_widths and explicit_count == n then
     expression = "table(\n  columns: (" .. table.concat(explicit, ", ") .. ",),\n"
   else
-    expression = "academic-fit-table(\n  (" .. table.concat(profiles, ", ") .. ",),\n"
+    expression = "academic-fit-table(\n  " .. layout_id .. ", (" .. table.concat(profiles, ", ") .. ",),\n"
   end
   expression = expression .. table.concat(items, ",\n") .. "\n)"
   local caption = caption_typst(t.caption)
@@ -203,12 +203,17 @@ local function render_table(t, preserve_widths, allow_landscape)
   if #all <= 4 and total <= 400 then
     output = "#block(breakable: false)[\n" .. output .. "\n]"
   elseif allow_landscape and n >= 4 then
-    output = "#academic-landscape-table[\n" .. output .. "\n]"
+    output = "#academic-landscape-table(" .. layout_id .. ")[\n" .. output .. "\n]"
   end
   return pandoc.RawBlock("typst", output)
 end
 
 function Pandoc(doc)
+  local layout_id = 0
+  local function render(t, preserve_widths, allow_landscape)
+    layout_id = layout_id + 1
+    return render_table(t, preserve_widths, allow_landscape, layout_id)
+  end
   local preserve_widths = doc.meta["table-preserve-input-widths"] == true
   local landscape = doc.meta["table-landscape"]
   if landscape ~= nil and type(landscape) ~= "boolean" and pandoc.utils.stringify(landscape) ~= "auto" then
@@ -219,11 +224,11 @@ function Pandoc(doc)
     -- lists and other containers that cannot contain page breaks.
     for index, block in ipairs(doc.blocks) do
       if block.t == "Table" then
-        doc.blocks[index] = render_table(block, preserve_widths, true) or block
+        doc.blocks[index] = render(block, preserve_widths, true) or block
       end
     end
   end
   return doc:walk({
-    Table = function(t) return render_table(t, preserve_widths, false) end,
+    Table = function(t) return render(t, preserve_widths, false) end,
   })
 end

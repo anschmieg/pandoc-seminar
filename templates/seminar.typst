@@ -139,7 +139,9 @@ $endif$
 #show table.cell: set par(justify: false, linebreaks: "optimized")
 #show table.cell: set text(hyphenate: true, costs: (hyphenation: 40000%))
 
-#let academic-fit-table(profiles, ..cells) = layout(size => {
+#let academic-table-layout = json(bytes(sys.inputs.at("seminar-table-layout", default: "{}")))
+#let academic-table-width-key(id, width) = str(id) + ":" + repr(width)
+#let academic-fit-table(id, profiles, ..cells) = layout(size => {
   let count = profiles.len()
   if count == 1 {
     return table(columns: (1fr,), ..cells)
@@ -147,6 +149,19 @@ $endif$
   let native = table(columns: count, ..cells)
   if size.width == 0pt or size.width == auto {
     return native
+  }
+  let key = academic-table-width-key(id, size.width)
+  if key in academic-table-layout {
+    let columns = academic-table-layout.at(key)
+    return if columns == none { native } else {
+      table(columns: columns.map(width => width * 1pt), ..cells)
+    }
+  }
+  let remember(columns, body) = {
+    if "seminar-measure-tables" in sys.inputs {
+      [#metadata((key: key, value: columns))<seminar-table-layout>]
+    }
+    body
   }
 
   // Reserve room for representative long tokens before distributing spare width.
@@ -172,7 +187,7 @@ $endif$
   })
   let spare = size.width - floors.sum()
   if spare <= 0pt {
-    return native
+    return remember(none, native)
   }
 
   let add-space = weights => {
@@ -208,10 +223,10 @@ $endif$
   if near-equal and floors.all(width => width <= equal-width) and not profiles.any(col => col.compact) {
     let equal = table(columns: (equal-width,) * count, ..cells)
     if measure(equal, width: size.width).height <= height + 0.01pt {
-      return equal
+      return remember((equal-width / 1pt,) * count, equal)
     }
   }
-  best
+  remember(best-widths.map(width => width / 1pt), best)
 })
 
 #show quote.where(block: true): it => block(width: 100%, stroke: (left: 3pt + academic-theme), inset: (left: 12pt), it.body)
@@ -224,21 +239,28 @@ $endif$
 }
 
 // Compare the table under the same typography at both A4 content widths.
-#let academic-landscape-table(lead: [], body) = context {
+#let academic-landscape-table(id, lead: [], body) = context {
+  let key = "orientation:" + str(id)
+  let render(flipped) = {
+    if "seminar-measure-tables" in sys.inputs {
+      [#metadata((key: key, value: flipped))<seminar-table-layout>]
+    }
+    if flipped { page(flipped: true, columns: 1, lead + body) }
+    else { academic-portrait-table(lead, body) }
+  }
+  if key in academic-table-layout {
+    return render(academic-table-layout.at(key))
+  }
   let short-edge = 210mm - 2 * academic-margin
   let long-edge = 297mm - 2 * academic-margin
   let portrait = measure(body, width: short-edge)
   if portrait.height < 0.6 * long-edge {
-    academic-portrait-table(lead, body)
+    render(false)
   } else {
     let landscape = measure(body, width: long-edge)
     let portrait-pages = calc.ceil(portrait.height / long-edge)
     let landscape-pages = calc.ceil(landscape.height / short-edge)
-    if landscape.height <= 0.75 * portrait.height and landscape-pages <= portrait-pages {
-      page(flipped: true, columns: 1, lead + body)
-    } else {
-      academic-portrait-table(lead, body)
-    }
+    render(landscape.height <= 0.75 * portrait.height and landscape-pages <= portrait-pages)
   }
 }
 
@@ -390,5 +412,8 @@ $include-after$
 $endfor$
 
 $if(seminar-pagination-active)$
+$if(seminar-pagination-thorough)$
+// seminar-pagination: thorough
+$endif$
 #context [#metadata((physical: here().page(), counter: counter(page).final().first()))<seminar-pagination-pages>]
 $endif$

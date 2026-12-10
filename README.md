@@ -67,8 +67,11 @@ Keep your own documents outside the checkout. To update a clone, run
 ## Pagination
 
 `pandoc --defaults=seminar` automatically tries to keep split content together,
-with its heading when one immediately precedes it. Set
-`seminar-pagination: false` in the Markdown frontmatter to skip the pass.
+with its heading when one immediately precedes it. The default tests one
+candidate, prioritizing table lead-ins that could free a whole page. It reuses
+measured table widths and keeps the original export if the candidate fails
+validation or the time budget expires. Set `seminar-pagination: false` to skip
+the pass or `seminar-pagination: thorough` to try more candidates.
 
 Seminar considers measurable top-level blocks that span two adjacent pages, including
 paragraphs, tables, lists, quotations, line blocks, and code. Headings at any
@@ -93,9 +96,8 @@ page, the table and subsequent content can shift one page earlier while
 keeping the same on-page positions after the table. This applies to automatic
 landscape pages and portrait tables that start on a new page.
 
-The pass considers up to 12 alternative breaks, working forward and checking
-each against the layout with any earlier accepted breaks. Typst exports one
-PDF after the trials.
+Thorough mode considers up to 12 alternative breaks and up to 12 lead-in moves,
+checking each against the layout with any earlier accepted changes.
 
 ## Cover and contents
 

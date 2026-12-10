@@ -14,6 +14,7 @@ Layout = engine["Layout"]
 improves = engine["improves"]
 choose_breaks = engine["choose_breaks"]
 keeps_table_layout = engine["keeps_table_layout"]
+fast_candidate = engine["fast_candidate"]
 
 
 def layout(anchors, pages=8, opening=3, candidate=2, groups=None):
@@ -66,6 +67,17 @@ IMPROVED = [
 
 
 class PaginationTests(unittest.TestCase):
+    def test_fast_pass_prioritizes_a_lead_in_that_could_free_a_page(self):
+        baseline = layout([
+            (1, 0, "heading", 1, 72),
+            (2, 0, "heading", 1, 150),
+            (3, 1, "start", 2, 72), (3, 1, "end", 2, 110),
+            (4, 0, "heading", 3, 72),
+            (5, 1, "start", 4, 72), (5, 1, "end", 4, 110),
+        ])
+        baseline.table_leads = {3: {2}, 5: {4}}
+        self.assertEqual(fast_candidate(baseline), (5, [4]))
+
     def test_table_lead_can_remove_a_page_without_reflowing_the_suffix(self):
         anchors = [
             (1, 0, "heading", 2, 600),
@@ -199,7 +211,8 @@ This paragraph should not move.
                     separator = "```{=typst}\n#pagebreak()\n```" if dedicated else ""
                     doc.write_text(source.format(separator=separator), encoding="utf-8")
                     result = subprocess.run(
-                        ["pandoc", f"--data-dir={REPO}", "--defaults=seminar", "--toc", str(doc), "-o", str(pdf)],
+                        ["pandoc", f"--data-dir={REPO}", "--defaults=seminar",
+                         "-M", "seminar-pagination=thorough", "--toc", str(doc), "-o", str(pdf)],
                         capture_output=True, text=True, check=True,
                     )
                     pages = subprocess.check_output(["pdftotext", "-layout", str(pdf), "-"], text=True).split("\f")
