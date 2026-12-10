@@ -1392,3 +1392,47 @@ against the 2.1× limit. Keep the current policy. The next comparison
 should broaden the academic corpus with independent, genuinely
 wide tables and assess whether any remaining rotation or overflow
 failure repeats beyond the lesson plan.
+
+## Measured fallback for top-level natural-width tables
+
+The same natural-width alignment failure reproduced with a simple
+captioned table at the document root. At A4, 25.4 mm margins and 11 pt
+Libertinus Serif, stock Pandoc/Tectonic reported 114.49 pt of alignment
+overflow and the prior Seminar exporter reported 167.22 pt. Both PDFs
+clipped the rightmost data cell. The profile-free exporter now applies
+the existing TeX width probe to eligible top-level tables that still
+have natural-width columns after the usual table preparation. TeX keeps
+its native layout when the table fits.
+
+Both top-level and nested fixtures retain one caption, a resolved
+reference and the final data cell with no overfull boxes. The fitting
+control retained identical word positions. A reordered 81-row version
+repeated its complete header on both pages and retained all row labels.
+The converted thesis, the original Markdown thesis summary, static LISS
+Methodology and Results, the economics paper, the technology report,
+and the public example retained their page counts, word positions and
+width diagnostics. The converted thesis's five natural-width tables
+also kept the same diagnostics when tested as standalone top-level
+tables. Its remaining bounded-cell warnings give no new evidence for
+automatic redistribution. The 41 tests include figures, references,
+headings, lists, and portrait and landscape table cases.
+
+Fresh lesson-plan exports matched the previously reviewed word boxes.
+The matrix heading and scoring key, sequence heading and intact short
+table are on pages 3, 13 and 21 in profile-free LaTeX, with repeated
+headers and no substantial word-box overlap or out-of-page text. The
+matched LaTeX control and optimized Typst again use six landscape pages
+each, compared with seven profile-free. Total pages were 21, 23 and 22,
+respectively. Both backends use A4. LaTeX rotates the portrait page box
+for landscape pages, while Typst uses a landscape page box.
+
+Four interleaved runs gave medians of 1.441 s for the candidate and
+1.445 s for the prior exporter. Optimized Typst took 1.406 s against
+0.754 s without pagination optimization, or 1.86× against the 2.1×
+limit.
+
+A short hyperlink in one cell of the wide synthetic table caused the
+safety check to skip measurement and reproduced clipping. The next
+question is whether a representative academic input also hits this
+case and whether TeX can measure the link's printed width without
+emitting duplicate annotations or changing the table's actual links.

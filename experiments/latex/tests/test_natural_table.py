@@ -1,4 +1,4 @@
-"""Regression cases for measured natural-width tables inside sections."""
+"""Regression cases for measured natural-width tables at both nesting levels."""
 
 import json
 import re
@@ -11,23 +11,25 @@ from pathlib import Path
 EXPORT = Path(__file__).resolve().parents[1] / "export"
 
 
-def render(folder, wide, native=False):
+def render(folder, wide, native=False, in_section=True):
     first = "Average observed change in the comparison group" if wide else "Change"
     second = "Average relative change in the treatment group" if wide else "Relative"
-    source = (
-        "See Table \\ref{tab:fixture}.\n\n"
-        "::: {.section}\n\n"
+    table_source = (
         f"| Group | Count | {first} | Score | {second} |\n"
         "|:--|--:|--:|--:|--:|\n"
         "| A | 42 | 0.12 | 4 | 0.13 |\n\n"
         ": Fixture caption\n\n"
-        ":::\n"
     )
+    if in_section:
+        table_source = f"::: {{.section}}\n\n{table_source}:::\n"
+    source = "See Table \\ref{tab:fixture}.\n\n" + table_source
     document = json.loads(subprocess.check_output(
         ["pandoc", "-f", "markdown", "-t", "json"], input=source, text=True,
     ))
-    section = next(block for block in document["blocks"] if block["t"] == "Div")
-    table = next(block for block in section["c"][1] if block["t"] == "Table")
+    blocks = document["blocks"]
+    if in_section:
+        blocks = next(block["c"][1] for block in blocks if block["t"] == "Div")
+    table = next(block for block in blocks if block["t"] == "Table")
     table["c"][0][0] = "tab:fixture"
     for column in table["c"][2]:
         column[1] = {"t": "ColWidthDefault"}
@@ -49,22 +51,24 @@ def render(folder, wide, native=False):
 
 class NaturalTableTest(unittest.TestCase):
     def test_fitting_table_uses_the_native_layout(self):
-        with tempfile.TemporaryDirectory() as scratch:
-            folder = Path(scratch)
-            fitted, _ = render(folder, wide=False)
-            native, _ = render(folder, wide=False, native=True)
-            self.assertEqual(fitted, native)
+        for in_section in (True, False):
+            with self.subTest(in_section=in_section), tempfile.TemporaryDirectory() as scratch:
+                folder = Path(scratch)
+                fitted, _ = render(folder, wide=False, in_section=in_section)
+                native, _ = render(folder, wide=False, native=True, in_section=in_section)
+                self.assertEqual(fitted, native)
 
     def test_overflow_fallback_preserves_caption_and_reference(self):
-        with tempfile.TemporaryDirectory() as scratch:
-            folder = Path(scratch)
-            _, native_log = render(folder, wide=True, native=True)
-            self.assertIn("Overfull", native_log)
-            wrapped, log = render(folder, wide=True)
-            self.assertNotIn("Overfull", log)
-            self.assertEqual(wrapped.count("Fixture caption"), 1)
-            self.assertRegex(wrapped, re.compile(r"See Table\s+1\."))
-            self.assertIn("0.13", wrapped)
+        for in_section in (True, False):
+            with self.subTest(in_section=in_section), tempfile.TemporaryDirectory() as scratch:
+                folder = Path(scratch)
+                _, native_log = render(folder, wide=True, native=True, in_section=in_section)
+                self.assertIn("Overfull", native_log)
+                wrapped, log = render(folder, wide=True, in_section=in_section)
+                self.assertNotIn("Overfull", log)
+                self.assertEqual(wrapped.count("Fixture caption"), 1)
+                self.assertRegex(wrapped, re.compile(r"See Table\s+1\."))
+                self.assertIn("0.13", wrapped)
 
 
 if __name__ == "__main__":

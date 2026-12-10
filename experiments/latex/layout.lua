@@ -706,7 +706,10 @@ function Pandoc(doc)
       local measurement = short_table_measurement(block)
       if measurement then blocks:insert(measurement) end
     end
-    if not choices then blocks:insert(block) end
+    if not choices then
+      local fallback = choose_layout and spec and not alternate and natural_width_fallback(block)
+      blocks:extend(fallback or {block})
+    end
     if alternate then blocks:insert(latex("\\fi")) end
     if spec and spec.landscape then blocks:insert(latex("\\end{landscape}")) end
     if spec and spec.portrait_table then blocks:insert(latex("\\fi")) end
