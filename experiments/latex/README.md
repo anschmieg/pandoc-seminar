@@ -188,6 +188,30 @@ Four alternating runs gave median times of 1.315 s for measured LaTeX and
 1.335 s for the fixed-control LaTeX run. Typst took 1.525 s with optimization
 and 0.805 s without, for 1.89× overhead against the 2.1× limit.
 
-Next question. Can a single row taller than the available page height continue
-without losing header context or producing overflow? Splitting between rows
-works for the tall fixture, but longtable keeps each individual row intact.
+## Tall rows with paragraph boundaries
+
+When a regular row with known column widths is estimated to exceed a page,
+partition its cells at existing paragraph boundaries. The continuation rows
+retain column alignment and keep each cell's paragraphs in order. The table
+header can then repeat through ordinary longtable pagination. A table with
+spans or row-header columns, a row with other block types, or an individual
+paragraph estimated to exceed the page height falls through to the existing
+renderer. The height estimate uses the wrapper's font size and page geometry
+and can differ from actual LaTeX line wrapping.
+
+A synthetic oversized row had 20 marked paragraphs. The previous renderer
+showed seven markers in its PDF. The new output showed all 20 once in order
+across four pages, with its column headers repeated and the following row
+present. The public example also compiled without overfull boxes.
+
+On the local lesson plan, laid-out text matched the previous LaTeX export.
+The three placement checks passed at PDF pages 3, 12, and 20, with 21 total
+pages and six landscape pages. Optimized Typst used 23 pages with the same
+landscape choices. Four alternating runs yielded medians of 1.295 s for
+updated LaTeX, 1.290 s for the previous filter, 1.585 s for optimized Typst,
+and 0.815 s for Typst without optimization. Typst overhead was 1.94×, within
+the 2.1× limit.
+
+Next question. Can we handle a single paragraph taller than a page while
+preserving text and inline formatting? The current pass needs paragraph
+boundaries, and profile-free column sizing also remains open.

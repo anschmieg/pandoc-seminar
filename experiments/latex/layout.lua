@@ -204,6 +204,78 @@ local function lead_start(blocks, index)
   return index
 end
 
+local function paragraph_chunks(row, colspecs, width, page_height)
+  local chunks, tallest, continuations = {}, 0, 0
+  for column, cell in ipairs(row.cells) do
+    local fraction = colspecs[column][2]
+    if type(fraction) ~= "number" or fraction <= 0 then return end
+    local parts, height, total = {pandoc.Blocks({})}, 0, 0
+    for _, paragraph in ipairs(cell.contents) do
+      if paragraph.t ~= "Plain" and paragraph.t ~= "Para" then return end
+      local text = pandoc.utils.stringify(paragraph)
+      local length = utf8.len(text) or #text
+      local estimate = 14 * math.max(1, math.ceil(5.5 * length / (fraction * width))) + 4
+      -- This pass only splits at existing paragraph boundaries.
+      if estimate >= page_height then return end
+      if height > 0 and height + estimate > 0.65 * page_height then
+        parts[#parts + 1], height = pandoc.Blocks({}), 0
+      end
+      parts[#parts]:insert(paragraph)
+      height, total = height + estimate, total + estimate
+    end
+    chunks[column] = parts
+    tallest = math.max(tallest, total)
+    continuations = math.max(continuations, #parts - 1)
+  end
+  if tallest >= page_height and continuations > 0 then return chunks, continuations end
+end
+
+local function split_tall_rows(tbl, landscape)
+  local column_count = #tbl.colspecs
+  for _, body in ipairs(tbl.bodies) do
+    if body.row_head_columns > 0 then return end
+  end
+  -- A span could reference another row, so leave the whole table intact.
+  local row_groups = {tbl.head.rows, tbl.foot.rows}
+  for _, body in ipairs(tbl.bodies) do
+    row_groups[#row_groups + 1] = body.head
+    row_groups[#row_groups + 1] = body.body
+  end
+  for _, rows in ipairs(row_groups) do
+    for _, row in ipairs(rows) do
+      if #row.cells ~= column_count then return end
+      for _, cell in ipairs(row.cells) do
+        if cell.row_span ~= 1 or cell.col_span ~= 1 then return end
+      end
+    end
+  end
+
+  local width = table_width(column_count, landscape)
+  local page_height = table_width(1, not landscape)
+  for _, body in ipairs(tbl.bodies) do
+    local rows = pandoc.List()
+    for _, row in ipairs(body.body) do
+      local chunks, continuations = paragraph_chunks(row, tbl.colspecs, width, page_height)
+      if chunks then
+        for column, cell in ipairs(row.cells) do
+          cell.contents = chunks[column][1]
+        end
+      end
+      rows:insert(row)
+      if chunks then
+        for part = 2, continuations + 1 do
+          local cells = pandoc.List()
+          for column, cell in ipairs(row.cells) do
+            cells:insert(pandoc.Cell(chunks[column][part] or {}, cell.alignment))
+          end
+          rows:insert(pandoc.Row(cells))
+        end
+      end
+    end
+    body.body = rows
+  end
+end
+
 local measurable_inline = {
   Str = true, Space = true, SoftBreak = true, LineBreak = true,
   Emph = true, Strong = true, Underline = true, Strikeout = true,
@@ -266,6 +338,14 @@ function Pandoc(doc)
       assert(not spec.widths or #spec.widths == #block.colspecs,
         "profile column count differs from source")
       local widths = compact_widths(block, spec) or spec.widths
+      if widths then
+        local total = 0
+        for _, width in ipairs(widths) do total = total + width end
+        for column, width in ipairs(widths) do
+          block.colspecs[column] = {block.colspecs[column][1], width / total}
+        end
+      end
+      split_tall_rows(block, spec.landscape)
       for _, body in ipairs(block.bodies) do
         for _, row in ipairs(body.body) do
           for _, cell in ipairs(row.cells) do
@@ -274,13 +354,6 @@ function Pandoc(doc)
               Para = prefer_delimited_phrases,
             })
           end
-        end
-      end
-      if widths then
-        local total = 0
-        for _, width in ipairs(widths) do total = total + width end
-        for column, width in ipairs(widths) do
-          block.colspecs[column] = {block.colspecs[column][1], width / total}
         end
       end
       if spec.landscape then
