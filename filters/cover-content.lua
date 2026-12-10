@@ -1,3 +1,15 @@
+local cover_lines = {
+  SoftBreak = function() return pandoc.LineBreak() end,
+}
+
+local function preserve_lines(value)
+  local kind = pandoc.utils.type(value)
+  if kind == 'Blocks' or kind == 'Inlines' then
+    return value:walk(cover_lines)
+  end
+  return value
+end
+
 function Pandoc(doc)
   local cover = doc.meta.cover
   if doc.meta['cover-layout'] ~= nil then
@@ -12,6 +24,9 @@ function Pandoc(doc)
   if not doc.meta.title or pandoc.utils.stringify(doc.meta.title):match('^%s*$') then
     error('cover requires title')
   end
+
+  doc.meta.author = preserve_lines(doc.meta.author)
+  doc.meta.institution = preserve_lines(doc.meta.institution)
 
   local cover_index
   for index, block in ipairs(doc.blocks) do

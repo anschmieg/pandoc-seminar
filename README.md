@@ -106,17 +106,38 @@ Both `cover` and `toc` default to false when omitted. Use one YAML field: `cover
 cover: shared  # false, true, or shared
 title: "Your title"
 author: "Your name"
-date: "2026-11-22"
 institution: "Your institution"
-department: "Your department"
-course: "Your course"
-supervisor: "Your supervisor"
-student-id: "Your student ID"
 toc: true
 ---
 ```
 
 Only title is required for an enabled cover. Author may be a string or simple list; date, institution, department, course, supervisor and student-id are optional. No personal values are supplied automatically. The separate cover has a page break even with no contents. Shared places the cover with contents when enabled and pushes a short contents toward the bottom of the page, with an additional 5 mm below it when space permits; when contents are off, it precedes the body on the same page if space permits. A long contents flows across additional pages before body text. The template does not automatically repeat title metadata in the body; add a Markdown heading if desired. `toc: true` or Pandoc's `--toc` enables contents; absent both, contents are omitted. Review long covers, tables and page breaks.
+
+### Author and institution
+
+`author` and `institution` each accept a single line, a YAML list such as
+`author: [Alex Example, Sam Example]`, or a literal block:
+
+```yaml
+author: |
+  Alex Example
+  Sam Example
+
+  Student ID: 12345
+  22 November 2026
+institution: |
+  Dr Morgan Example
+  Example University
+
+  Methods Seminar
+```
+
+With the Seminar defaults, lines stay separate and blank lines create
+paragraph breaks. Use `institution` for the left-hand group, including any
+supervisor, department, or course details. Use `author` for the right-hand
+group, including any address, student ID, or date. Existing
+`department`, `course`, `supervisor`, `student-id`, and `date` fields
+still work.
 
 ## Custom cover content
 

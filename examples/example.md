@@ -4,13 +4,16 @@ list-of-tables: true
 list-of-figures: true
 cover: shared
 title: Unique cover title
-author: Example Author
-institution: Example Institution
-department: Example Department
-course: Example Course
-supervisor: Example Supervisor
-student-id: Example ID
-date: 2026-11-22
+author: |
+  Example Author
+
+  Student ID: Example ID
+  22 November 2026
+institution: |
+  Example Institution
+  Example Department
+  Example Course
+  Supervisor: Example Supervisor
 ---
 
 # Example: Evaluating evidence

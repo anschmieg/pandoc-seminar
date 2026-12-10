@@ -328,7 +328,7 @@ $endif$
 #block(width: 100%)[
   #align(left)[
 $if(institution)$
-    $institution$ #linebreak()
+    $for(institution)$$institution$$sep$; $endfor$ #linebreak()
 $endif$
 $if(department)$
     $department$ #linebreak()
