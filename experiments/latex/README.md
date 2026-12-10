@@ -1477,3 +1477,51 @@ and references retain clear placement and correct list entries under
 native LaTeX float behavior. Add a multi-figure fixture and a
 representative academic source with its local assets before deciding
 whether any figure placement behavior needs to change.
+
+## Finish pending figures before the back list
+
+Four nearby figures with short surrounding prose exposed a float
+ordering problem. At A4, 25.4 mm margins and 11 pt Libertinus Serif,
+stock Pandoc/Tectonic and the prior exporter both placed the fourth
+figure after the List of Figures and, when included, the appendix.
+References and list page numbers resolved correctly. The issue came
+from deferred floats, with no width overflow in the fixture.
+
+The prototype uses the standard `placeins` float barrier at the start
+of a Seminar back-list block when the List of Figures is requested.
+LaTeX still chooses float placement throughout the body. The barrier
+keeps the fourth figure before the list and appendix in two pages.
+A plain `\clearpage` at the same boundary used three. Optimized Typst
+kept the same order across three A4 portrait pages. The PDF regression
+exercises a forward reference, all four figure numbers, and each
+list entry's actual page number. [Placeins package documentation](https://tug.ctan.org/macros/latex/contrib/placeins/placeins-doc.pdf)
+
+The compact three-figure fixture and the five-figure front-list
+control retained their page counts and ordering. The barrier also
+moved a back list onto a third page in a five-figure fixture whose
+prior two-page ordering was already correct. The package's `below`
+option showed the same cost in the native control. The public example
+and six academic corpus inputs retained identical word boxes and
+width diagnostics, including a separate converted-thesis trial with
+its local figure and a back list. The original Markdown thesis
+summary was tested separately. The figure-heavy cases are synthetic.
+All 43 tests passed.
+
+Fresh lesson-plan exports again retained the three placement checks,
+repeated headers and typography, with no substantial word-box
+overlap or out-of-page text. The three checked LaTeX pages were
+pixel-identical to the prior exporter. Profile-free LaTeX used 22
+pages and seven landscape pages. The matched LaTeX control and
+optimized Typst used 21 and 23 pages respectively, each with six
+landscape pages. LaTeX rotates the A4 page box and Typst uses a
+landscape A4 page box.
+
+Four interleaved runs gave a 1.953 s median for both exporters on the
+queued-figure fixture. On the lesson plan the candidate took 1.455 s
+and the LaTeX control 1.469 s. Optimized Typst took 1.441 s against
+0.752 s without optimization, or 1.92× against the 2.1× limit.
+
+Next, look for a representative local academic source with several
+figures and their assets. Check whether the extra list page appears
+there and whether figures near an automatic landscape table keep
+their section, caption and reference.

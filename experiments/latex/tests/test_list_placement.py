@@ -33,10 +33,10 @@ The appendix starts here.
 """
 
 
-def export(settings, *options, suffix="pdf"):
+def export(settings, *options, suffix="pdf", body=BODY):
     with tempfile.TemporaryDirectory() as scratch:
         source = Path(scratch) / "fixture.md"
-        source.write_text(f"---\ntoc: true\n{settings}---\n\n{BODY}", encoding="utf-8")
+        source.write_text(f"---\ntoc: true\n{settings}---\n\n{body}", encoding="utf-8")
         output = source.with_suffix(f".{suffix}")
         result = subprocess.run(
             [str(EXPORT), str(source), "--bibliography=references.bib", *options, "-o", str(output)],
@@ -68,6 +68,40 @@ class ListPlacementTest(unittest.TestCase):
         self.assertLess(text.index("Contents"), text.index("List of Figures"))
         self.assertLess(text.index("List of Figures"), text.index("The body starts here"))
         self.assertNotIn("List of Tables", text)
+
+    def test_queued_figures_finish_before_the_back_list_and_appendix(self):
+        figures = "\n\n".join(
+            f"![Result caption {number}](figure.svg){{#fig-{number} height=90mm}}"
+            for number in range(1, 5)
+        )
+        body = f"""# Results
+
+The final result is in `@fig-4`{{=typst}}.
+
+{figures}
+
+The results section ends here.
+
+::: {{#refs}}
+:::
+
+::: {{.appendix}}
+# Appendix
+
+The appendix starts here.
+:::
+"""
+        text = export("list-of-figures: true\n", body=body)
+        list_offset = text.index("List of Figures")
+        self.assertIn("The final result is in Figure 4.", " ".join(text.split()))
+        self.assertLess(list_offset, text.index("The appendix starts here."))
+        for number in range(1, 5):
+            caption_offset = text.index(f"Figure {number}: Result caption {number}")
+            self.assertLess(caption_offset, list_offset)
+            page = text.count("\f", 0, caption_offset) + 1
+            self.assertRegex(
+                text[list_offset:], rf"{number}\s+Result caption {number}\s+(?:\.\s+)+{page}\b",
+            )
 
     def test_native_list_option_does_not_duplicate_a_seminar_list(self):
         tex = export("list-of-tables: true\n", "-V", "lot", suffix="tex")
