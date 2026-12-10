@@ -372,7 +372,7 @@ local measurable_inline = {
   Code = true,
 }
 
-local function safe_measurement_content(blocks)
+local function safe_measurement_content(blocks, allow_links)
   local safe = true
   blocks:walk({
     Block = function(block)
@@ -381,6 +381,7 @@ local function safe_measurement_content(blocks)
     Inline = function(inline)
       if not measurable_inline[inline.t]
         and not (inline.t == "Span" and inline.identifier == "")
+        and not (allow_links and inline.t == "Link" and inline.identifier == "")
         and not (inline.t == "RawInline" and inline.format == "latex"
           and (inline.text == phrase_break or inline.text == phrase_slack
             or inline.text:sub(1, #first_word_prefix) == first_word_prefix)) then
@@ -391,7 +392,7 @@ local function safe_measurement_content(blocks)
   return safe
 end
 
-local function can_measure_table(tbl)
+local function can_measure_table(tbl, allow_links)
   if tbl.identifier ~= "" or tbl.caption.short or #tbl.caption.long > 0
     or #tbl.bodies ~= 1 or #tbl.head.rows ~= 1 or #tbl.foot.rows > 0 then return end
   local body = tbl.bodies[1]
@@ -400,15 +401,15 @@ local function can_measure_table(tbl)
     for _, row in ipairs(rows) do
       for _, cell in ipairs(row.cells) do
         if cell.row_span ~= 1 or cell.col_span ~= 1
-          or not safe_measurement_content(cell.contents) then return end
+          or not safe_measurement_content(cell.contents, allow_links) then return end
       end
     end
   end
   return true
 end
 
-local function measurement_tabular(tbl)
-  if not can_measure_table(tbl) then return end
+local function measurement_tabular(tbl, allow_links)
+  if not can_measure_table(tbl, allow_links) then return end
   -- Reuse Pandoc's column preamble and rows. If its writer changes the
   -- longtable structure, skip measurement and let the original table flow.
   local source = render({tbl})
@@ -440,11 +441,11 @@ local function natural_width_fallback(tbl)
     return
   end
 
-  -- Measure the column alignment without executing its caption or label.
+  -- The natural-width probe suppresses hyperlinks and omits the caption and label.
   local probe = tbl:clone()
   probe.identifier = ""
   probe.caption = pandoc.Caption({})
-  local tabular = measurement_tabular(probe)
+  local tabular = measurement_tabular(probe, true)
   if not tabular then return end
 
   local wrapped = tbl:clone()

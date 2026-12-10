@@ -11,13 +11,15 @@ from pathlib import Path
 EXPORT = Path(__file__).resolve().parents[1] / "export"
 
 
-def render(folder, wide, native=False, in_section=True):
+def render(folder, wide, native=False, in_section=True, links=False):
     first = "Average observed change in the comparison group" if wide else "Change"
     second = "Average relative change in the treatment group" if wide else "Relative"
+    group = "<https://ex.org/a>" if links else "A"
+    value = "[0.13](https://ex.org/data)" if links else "0.13"
     table_source = (
         f"| Group | Count | {first} | Score | {second} |\n"
         "|:--|--:|--:|--:|--:|\n"
-        "| A | 42 | 0.12 | 4 | 0.13 |\n\n"
+        f"| {group} | 42 | 0.12 | 4 | {value} |\n\n"
         ": Fixture caption\n\n"
     )
     if in_section:
@@ -69,6 +71,24 @@ class NaturalTableTest(unittest.TestCase):
                 self.assertEqual(wrapped.count("Fixture caption"), 1)
                 self.assertRegex(wrapped, re.compile(r"See Table\s+1\."))
                 self.assertIn("0.13", wrapped)
+
+    def test_links_survive_measurement_without_duplicate_annotations(self):
+        for wide in (False, True):
+            with self.subTest(wide=wide), tempfile.TemporaryDirectory() as scratch:
+                folder = Path(scratch)
+                text, log = render(folder, wide=wide, in_section=False, links=True)
+                self.assertNotIn("Overfull", log)
+                self.assertIn("0.13", text)
+                urls = subprocess.check_output(
+                    ["pdfinfo", "-url", str(folder / "fixture.pdf")], text=True,
+                )
+                self.assertCountEqual(
+                    re.findall(r"https://\S+", urls),
+                    ["https://ex.org/a", "https://ex.org/data"],
+                )
+                if not wide:
+                    native, _ = render(folder, wide=False, native=True, in_section=False, links=True)
+                    self.assertEqual(text, native)
 
 
 if __name__ == "__main__":

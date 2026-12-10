@@ -37,7 +37,7 @@
 \newif\ifSeminarWideTable
 \newcommand{\SeminarMeasureNaturalWidth}[1]{%
   \par
-  \sbox{\SeminarTableBox}{\SeminarTableParagraphs#1}%
+  \sbox{\SeminarTableBox}{\begin{NoHyper}\SeminarTableParagraphs#1\end{NoHyper}}%
   \SeminarWideTablefalse
   \ifdim\wd\SeminarTableBox>\linewidth
     \SeminarWideTabletrue

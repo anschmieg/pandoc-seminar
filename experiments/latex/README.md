@@ -1436,3 +1436,44 @@ safety check to skip measurement and reproduced clipping. The next
 question is whether a representative academic input also hits this
 case and whether TeX can measure the link's printed width without
 emitting duplicate annotations or changing the table's actual links.
+
+## Hyperlinks in natural-width tables
+
+The public example and sampled academic sources contained seven
+natural-width tables, none with hyperlinks in their cells. The linked
+synthetic table still reproduced a clipped final cell at equivalent
+geometry in stock Pandoc/Tectonic and the prior exporter. Their
+alignment overflows were 114.49 pt and 167.22 pt, respectively.
+
+The natural-width probe now permits links with no identifier and uses
+hyperref's `NoHyper` environment inside the measurement box. Pandoc
+still typesets the link text and bare URL for measurement. The final
+table retains its ordinary active links. The probe still excludes
+anchors, notes and unsupported cell content, and the other table
+probes keep their existing eligibility. The regression checks a named
+link and a bare URL in both an overflowing and a fitting table. The
+wide table wraps with no overfull boxes and keeps the final cell.
+The fitting table keeps its native layout. Each PDF contains one
+annotation per target. [Hyperref manual](https://tug.ctan.org/macros/latex/contrib/hyperref/doc/hyperref-doc.html)
+
+The public example and six rerendered academic inputs kept the same
+page counts, word boxes and width diagnostics. All 42 tests passed.
+The three lesson-plan placements and repeated headers matched the
+prior exports. Raster comparisons of the three placement pages were
+pixel-identical between the two LaTeX candidates. No substantial
+word-box overlap or out-of-page text appeared. Profile-free LaTeX
+still uses 22 pages and seven landscape pages. The matched LaTeX
+control and optimized Typst use 21 and 23 pages respectively, each
+with six landscape pages. LaTeX rotates the A4 page box and Typst
+uses a landscape A4 page box.
+
+Four interleaved runs gave medians of 1.430 s for the candidate and
+1.423 s for the prior exporter. Optimized Typst took 1.394 s against
+0.746 s without optimization, or 1.87× against the 2.1× limit.
+
+The public example and converted thesis each provide one figure.
+The next question is whether documents with several nearby figures
+and references retain clear placement and correct list entries under
+native LaTeX float behavior. Add a multi-figure fixture and a
+representative academic source with its local assets before deciding
+whether any figure placement behavior needs to change.
