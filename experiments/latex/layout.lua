@@ -26,6 +26,42 @@ local closing_marks = {
 }
 local phrase_break = "\\penalty250\\relax\\space{}"
 local phrase_slack = "\\SeminarPhraseSlack{}"
+local first_word_prefix = "\\SeminarFirstWord{"
+
+local function first_styled_word(inline)
+  if not inline then return end
+  if inline.t == "Str" then return inline end
+  if inline.t == "Strong" or inline.t == "Emph" then
+    local word = first_styled_word(inline.content[1])
+    if word then return pandoc[inline.t]({word}) end
+  end
+end
+
+local function measure_first_words(tbl)
+  for _, colspec in ipairs(tbl.colspecs) do
+    if type(colspec[2]) ~= "number" or colspec[2] <= 0 then return end
+  end
+  local function paragraph(block)
+    local word = first_styled_word(block.content[1])
+    if word then
+      local printed = render({pandoc.Plain({word})}):gsub("%s+$", "")
+      block.content:insert(1, pandoc.RawInline("latex", first_word_prefix .. printed .. "}"))
+    end
+    return block
+  end
+  local function apply(rows)
+    for _, row in ipairs(rows) do
+      for _, cell in ipairs(row.cells) do
+        cell.contents = cell.contents:walk({Plain = paragraph, Para = paragraph})
+      end
+    end
+  end
+  apply(tbl.head.rows)
+  for _, body in ipairs(tbl.bodies) do
+    apply(body.head)
+    apply(body.body)
+  end
+end
 
 local function prefer_delimited_phrases(block)
   local groups, breaks = {}, {}
@@ -343,7 +379,8 @@ local function safe_measurement_content(blocks)
       if not measurable_inline[inline.t]
         and not (inline.t == "Span" and inline.identifier == "")
         and not (inline.t == "RawInline" and inline.format == "latex"
-          and (inline.text == phrase_break or inline.text == phrase_slack)) then
+          and (inline.text == phrase_break or inline.text == phrase_slack
+            or inline.text:sub(1, #first_word_prefix) == first_word_prefix)) then
         safe = false
       end
     end,
@@ -483,6 +520,7 @@ function Pandoc(doc)
         end
       end
       avoid_rounded_width_overflow(block)
+      measure_first_words(block)
       for _, body in ipairs(block.bodies) do
         for _, row in ipairs(body.body) do
           for _, cell in ipairs(row.cells) do

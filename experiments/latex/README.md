@@ -585,3 +585,36 @@ Next question. The original academic Markdown still has visible overflow
 inside already-wrapped cells. Identify a minimal case and compare native
 TeX breaking behavior before adjusting any column widths or hyphenation
 defaults.
+
+## First-word breaks in bounded table cells
+
+Both original academic Markdown fixtures reproduced their cell-level
+overflows at equivalent geometry with native Pandoc/Tectonic. All four
+technology-report warnings began at the first word of a bounded cell
+paragraph, with overflow up to 33.25 pt. A diagnostic first-word break
+opportunity removed all four; allowing more stretch did not help.
+
+TeX now compares the actual width of the leading word, including its
+bold or italic style, to the cell's line width. Only if the word is too
+wide does it add the normal TeX first-word hyphenation opportunity. Other
+words and cells still use ordinary TeX breaks. The synthetic regression
+confirmed that the same headings and cells overfill without the measured
+fallback, and fit with it.
+
+The technology report lost its four width warnings but grew from five to
+six pages as the words wrapped. The economics term paper retained six
+warnings and its existing layout; the conservative fallback does not
+solve that separate case. The public example compiled and the regression
+suite passed. With the comparison profile, the lesson plan retained
+21 pages, six landscape pages and all three placement checks. Both
+duration breaks were preserved.
+
+Four alternating runs gave median lesson-plan export times of 1.340 s with
+the fallback and 1.305 s in the preceding LaTeX control. Typst medians
+were 1.545 s optimized and 0.810 s unoptimized, for 1.91× overhead within
+2.1×. The installed default and its checkout were not changed.
+
+Next question. The economics table still includes narrow threshold and
+range cells with residual overflow. Determine which are source-level
+unbreakable sequences and whether native inline math or normalization of
+the source tokens can fix them without automatic width changes.

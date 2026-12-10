@@ -27,6 +27,13 @@
 }
 
 \newsavebox{\SeminarTableBox}
+\newsavebox{\SeminarWordBox}
+\newcommand{\SeminarFirstWord}[1]{%
+  \sbox{\SeminarWordBox}{#1}%
+  \ifdim\wd\SeminarWordBox>\linewidth
+    \hspace{0pt}%
+  \fi
+}
 \newif\ifSeminarWideTable
 \newcommand{\SeminarMeasureNaturalWidth}[1]{%
   \par
