@@ -1,4 +1,4 @@
-"""Verify that the portrait-fit probe can distinguish cell overflow from fit."""
+"""Verify portrait-fit decisions and the surrounding landscape boundaries."""
 
 import re
 import subprocess
@@ -8,6 +8,7 @@ from pathlib import Path
 
 
 EXPORT = Path(__file__).resolve().parents[1] / "export"
+FIGURE_ASSET = EXPORT.parents[2] / "examples" / "figure.svg"
 
 
 def export(source_text, override=None):
@@ -84,6 +85,51 @@ class PortraitFitTest(unittest.TestCase):
         self.assertEqual(landscape, [True])
         self.assertNotIn("Overfull", log)
         self.assertEqual(text.count("Z" * 22), 3)
+
+    def test_landscape_table_keeps_adjacent_figures_and_their_references(self):
+        figures = "\n\n".join(
+            f"![Prior illustration {number}](<{FIGURE_ASSET}>){{#fig-{number} height=90mm}}"
+            for number in range(1, 5)
+        )
+        table = identifier_fixture(22) + "\n: Measurement table {#tbl-measurements}\n"
+        source = f"""---
+list-of-figures: true
+---
+
+# Portrait illustrations
+
+{figures}
+
+{table}
+# Following illustrations
+
+References resolve to `@fig-4`{{=typst}}, `@tbl-measurements`{{=typst}}, and `@fig-next`{{=typst}}.
+
+![Following illustration](<{FIGURE_ASSET}>){{#fig-next height=90mm}}
+"""
+        landscape, text, log = export(source)
+        pages = text.removesuffix("\f").split("\f")
+        self.assertEqual(len(pages), len(landscape))
+        markers = (
+            ("Figure 4: Prior illustration 4", False),
+            ("Table 1: Measurement table", True),
+            ("Figure 5: Following illustration", False),
+        )
+        entries = text.split("List of Figures", 1)[1]
+        ordered_pages = []
+        for marker, is_landscape in markers:
+            page_number = next(index for index, page in enumerate(pages) if marker in page)
+            self.assertEqual(landscape[page_number], is_landscape, marker)
+            ordered_pages.append(page_number)
+            if not is_landscape:
+                caption = re.escape(marker.split(": ", 1)[1])
+                self.assertRegex(entries, rf"{caption}\s+(?:\.\s+)+{page_number + 1}\b")
+        self.assertLess(ordered_pages[0], ordered_pages[1])
+        self.assertLess(ordered_pages[1], ordered_pages[2])
+        self.assertIn("Synthetic measurements", pages[ordered_pages[1]])
+        self.assertIn("Following illustrations", pages[ordered_pages[2]])
+        self.assertIn("References resolve to Figure 4, Table 1, and Figure 5.", " ".join(text.split()))
+        self.assertNotIn("Overfull", log)
 
 
 if __name__ == "__main__":

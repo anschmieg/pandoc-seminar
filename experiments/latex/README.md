@@ -1525,3 +1525,44 @@ Next, look for a representative local academic source with several
 figures and their assets. Check whether the extra list page appears
 there and whether figures near an automatic landscape table keep
 their section, caption and reference.
+
+## Figures around an automatic landscape table
+
+A synthetic document queues four figures before a wide table and
+places a fifth after it. Seminar produced four A4 pages in portrait,
+portrait, landscape, portrait order. The fourth figure remained in
+the preceding section. The landscape table shared its page with the
+heading and lead-in. The fifth figure, back list and appendix occupied
+the following portrait page. The figure and table references resolved
+and the list entries pointed to the correct pages. A stock
+Pandoc/Tectonic control at the same margins and font size, with a
+matching explicit landscape boundary, produced the same order and
+page count. Neither export reported an overfull box. The run adds a
+regression test for these boundaries and keeps the existing float and
+orientation rules.
+
+The local manifest, neighboring academic Markdown and Quarto sources,
+and the synchronized Documents folder yielded no independent Markdown
+input with several captioned figures and all assets present. The
+converted thesis supplied one locally available figure for the
+academic control. The prior five-figure example with an extra list
+page therefore remains a synthetic limitation. The public example,
+the converted thesis and original Markdown thesis summary, static
+LISS inputs, and two other academic cases kept their page counts,
+word boxes and width diagnostics. No Quarto code ran. All 44 tests
+passed.
+
+The three lesson-plan placements and repeated headers matched the
+previous exports, with no substantial word-box overlap or out-of-page
+text. The checked LaTeX pages were pixel-identical. Profile-free
+LaTeX still used 22 pages and seven landscape pages. The matched
+LaTeX control and optimized Typst used 21 and 23 pages respectively,
+with six landscape pages each. LaTeX rotates the A4 page box and
+Typst uses a landscape A4 page box. Four interleaved runs gave a
+1.439 s LaTeX median and Typst medians of 1.420 s optimized and
+0.759 s without optimization, or 1.87× against the 2.1× limit.
+
+Next, check footnotes and their targets across continued tables and
+orientation changes, using the converted thesis as a prose-note
+control. Verify how native longtable handles a note on a later
+page before touching the probes that currently exclude notes.
