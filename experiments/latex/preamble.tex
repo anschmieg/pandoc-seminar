@@ -15,6 +15,15 @@
 \AddToHook{env/longtable/begin}{\SeminarTableParagraphs}
 
 \newsavebox{\SeminarTableBox}
+\newif\ifSeminarTallRow
+\newcommand{\SeminarMeasureRow}[1]{%
+  \par
+  \sbox{\SeminarTableBox}{\SeminarTableParagraphs#1}%
+  \SeminarTallRowfalse
+  \ifdim\dimexpr\ht\SeminarTableBox+\dp\SeminarTableBox\relax>\textheight
+    \SeminarTallRowtrue
+  \fi
+}
 \newcommand{\SeminarReserveTable}[1]{%
   \par
   \sbox{\SeminarTableBox}{\SeminarTableParagraphs#1}%

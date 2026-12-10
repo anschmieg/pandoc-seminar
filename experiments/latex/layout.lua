@@ -283,50 +283,26 @@ local function paragraph_chunks(row, colspecs, width, page_height)
   if tallest >= page_height and continuations > 0 then return chunks, continuations end
 end
 
-local function split_tall_rows(tbl, landscape)
+local function tall_row_candidate(tbl)
+  if #tbl.bodies ~= 1 then return end
+  local body = tbl.bodies[1]
+  if body.row_head_columns > 0 or #body.head > 0 then return end
   local column_count = #tbl.colspecs
-  for _, body in ipairs(tbl.bodies) do
-    if body.row_head_columns > 0 then return end
-  end
-  -- A span could reference another row, so leave the whole table intact.
-  local row_groups = {tbl.head.rows, tbl.foot.rows}
-  for _, body in ipairs(tbl.bodies) do
-    row_groups[#row_groups + 1] = body.head
-    row_groups[#row_groups + 1] = body.body
-  end
-  for _, rows in ipairs(row_groups) do
-    for _, row in ipairs(rows) do
-      if #row.cells ~= column_count then return end
-      for _, cell in ipairs(row.cells) do
-        if cell.row_span ~= 1 or cell.col_span ~= 1 then return end
-      end
+  local width, page_height = table_width(column_count, false), table_width(1, true)
+  local candidate
+  for index, row in ipairs(body.body) do
+    if #row.cells ~= column_count then return end
+    for _, cell in ipairs(row.cells) do
+      if cell.row_span ~= 1 or cell.col_span ~= 1 then return end
+    end
+    local chunks, continuations = paragraph_chunks(row, tbl.colspecs, width, page_height)
+    if chunks then
+      -- One native and one continuation variant per table.
+      if candidate then return end
+      candidate = {index = index, chunks = chunks, continuations = continuations}
     end
   end
-
-  local width = table_width(column_count, landscape)
-  local page_height = table_width(1, not landscape)
-  for _, body in ipairs(tbl.bodies) do
-    local rows = pandoc.List()
-    for _, row in ipairs(body.body) do
-      local chunks, continuations = paragraph_chunks(row, tbl.colspecs, width, page_height)
-      if chunks then
-        for column, cell in ipairs(row.cells) do
-          cell.contents = chunks[column][1]
-        end
-      end
-      rows:insert(row)
-      if chunks then
-        for part = 2, continuations + 1 do
-          local cells = pandoc.List()
-          for column, cell in ipairs(row.cells) do
-            cells:insert(pandoc.Cell(chunks[column][part] or {}, cell.alignment))
-          end
-          rows:insert(pandoc.Row(cells))
-        end
-      end
-    end
-    body.body = rows
-  end
+  return candidate
 end
 
 local measurable_inline = {
@@ -336,11 +312,11 @@ local measurable_inline = {
   Code = true,
 }
 
-local function short_table_measurement(tbl)
+local function can_measure_table(tbl)
   if tbl.identifier ~= "" or tbl.caption.short or #tbl.caption.long > 0
     or #tbl.bodies ~= 1 or #tbl.head.rows ~= 1 or #tbl.foot.rows > 0 then return end
   local body = tbl.bodies[1]
-  if body.row_head_columns > 0 or #body.head > 0 or #body.body > 6 then return end
+  if body.row_head_columns > 0 or #body.head > 0 then return end
   for _, rows in ipairs({tbl.head.rows, body.body}) do
     for _, row in ipairs(rows) do
       for _, cell in ipairs(row.cells) do
@@ -362,7 +338,11 @@ local function short_table_measurement(tbl)
       end
     end
   end
+  return true
+end
 
+local function measurement_tabular(tbl)
+  if not can_measure_table(tbl) then return end
   -- Reuse Pandoc's column preamble and rows. If its writer changes the
   -- longtable structure, skip measurement and let the original table flow.
   local source = render({tbl})
@@ -370,7 +350,37 @@ local function short_table_measurement(tbl)
     "\\begin{longtable}%[%](.-)\\endhead%s*(.-)\\endlastfoot%s*(.-)\\end{longtable}")
   if not head or head:find("\\endfirsthead", 1, true)
     or not foot:match("^\\bottomrule\\noalign{}%s*$") then return end
-  return latex("\\SeminarReserveTable{\\begin{tabular}" .. head .. rows .. foot .. "\\end{tabular}}")
+  return "\\begin{tabular}" .. head .. rows .. foot .. "\\end{tabular}"
+end
+
+local function short_table_measurement(tbl)
+  if #tbl.bodies ~= 1 or #tbl.bodies[1].body > 6 then return end
+  local tabular = measurement_tabular(tbl)
+  if tabular then return latex("\\SeminarReserveTable{" .. tabular .. "}") end
+end
+
+local function measured_tall_row(tbl)
+  local candidate = tall_row_candidate(tbl)
+  if not candidate or not can_measure_table(tbl) then return end
+  local probe = tbl:clone()
+  probe.bodies[1].body = {tbl.bodies[1].body[candidate.index]}
+  local tabular = measurement_tabular(probe)
+  if not tabular then return end
+
+  local alternate = tbl:clone()
+  local rows = alternate.bodies[1].body
+  local row = rows[candidate.index]
+  for column, cell in ipairs(row.cells) do
+    cell.contents = candidate.chunks[column][1]
+  end
+  for part = 2, candidate.continuations + 1 do
+    local cells = pandoc.List()
+    for column, cell in ipairs(row.cells) do
+      cells:insert(pandoc.Cell(candidate.chunks[column][part] or {}, cell.alignment))
+    end
+    rows:insert(candidate.index + part - 1, pandoc.Row(cells))
+  end
+  return tabular, alternate
 end
 
 function Pandoc(doc)
@@ -398,7 +408,6 @@ function Pandoc(doc)
           block.colspecs[column] = {block.colspecs[column][1], width / total}
         end
       end
-      split_tall_rows(block, spec.landscape)
       for _, body in ipairs(block.bodies) do
         for _, row in ipairs(body.body) do
           for _, cell in ipairs(row.cells) do
@@ -423,13 +432,22 @@ function Pandoc(doc)
   for index, block in ipairs(doc.blocks) do
     if starts[index] then blocks:insert(latex("\\begin{landscape}")) end
     local spec = tables[index]
-    if spec and spec.reserve_pt then
+    local tabular, alternate
+    if spec and not spec.landscape and not spec.reserve_pt then
+      tabular, alternate = measured_tall_row(block)
+    end
+    if alternate then
+      blocks:insert(latex("\\SeminarMeasureRow{" .. tabular .. "}\\ifSeminarTallRow"))
+      blocks:insert(alternate)
+      blocks:insert(latex("\\else"))
+    elseif spec and spec.reserve_pt then
       blocks:insert(latex(("\\par\\Needspace{%dpt}"):format(spec.reserve_pt)))
     elseif spec and not spec.landscape then
       local measurement = short_table_measurement(block)
       if measurement then blocks:insert(measurement) end
     end
     blocks:insert(block)
+    if alternate then blocks:insert(latex("\\fi")) end
     if spec and spec.landscape then blocks:insert(latex("\\end{landscape}")) end
   end
   doc.blocks = blocks

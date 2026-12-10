@@ -233,5 +233,35 @@ alternating runs gave medians of 1.390 s for updated LaTeX, 1.350 s for the
 previous filter, 1.590 s for optimized Typst, and 0.850 s for Typst without
 optimization. The Typst overhead was 1.87×, within 2.1×.
 
-Next question. Can content-aware column sizing for prose-heavy tables replace
-the comparison weights without unnecessary landscape pages or overflow?
+## Native-first tall-row audit
+
+The character estimate now screens candidates for a TeX measurement. It
+does not determine whether to split. For a simple portrait table with one
+candidate row, the exporter measures that row and its header and rules using
+the same column preamble and paragraph settings as the original. It only
+chooses the continuation version if the measured box exceeds the page's text
+height. Landscape tables and tables with multiple candidates or complex
+content use native flow. This is a conservative fallback, so clipping can
+still occur outside the measured cases.
+
+The 52-marker fixture was selected by the old estimate, but TeX measured it
+at 678.61 pt against a 700.51 pt text height. The gated output matched the
+native one-page layout exactly. The 65-marker fixture measured 841.81 pt.
+Native flow displayed 58 markers; measured continuation displayed all 65
+in order with headers on both pages. Run the synthetic regression with
+`uv run --no-project python experiments/latex/tests/test_measured_row.py`.
+
+The local lesson plan required no tall-row probes and matched the previous
+LaTeX layout. The three placement checks passed at PDF pages 3, 12, and 20.
+LaTeX had 21 pages and optimized Typst had 23, with six landscape pages each.
+Repeated headers and table typography remained intact and no overfull boxes
+were reported. Reverting the custom ragged-right slack in a separate control
+restored two undesirable duration breaks, so this pass kept that setting.
+
+Four alternating exports gave medians of 1.470 s for measured LaTeX,
+1.440 s for LaTeX without a tall-row fallback, 1.775 s for optimized Typst,
+and 0.955 s for unoptimized Typst. Typst overhead was 1.86×, within 2.1×.
+
+Next question. Can the ragged-right adjustment be scoped to cells where
+native spacing produces the demonstrated break, while preserving the general
+preference for breaks outside quoted and bracketed phrases?
