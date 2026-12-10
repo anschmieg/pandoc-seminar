@@ -380,3 +380,34 @@ optimized and 0.825 s unoptimized (2.05×, within 2.1×).
 This test leaves the exporter unchanged. Next question. Can TeX measure
 usable lower bounds for compact labels and time ranges and preserve the
 benefit of content-based allocation on the other columns?
+
+## Tabulary with measured lower bounds
+
+Held all tables except the lesson sequence fixed. In a separate local probe,
+typeset the exact cells with the same font and ragged-right settings at 2 pt
+increments. The lowest tested widths without overflow were 32, 72, 46,
+84, 48, 64, and 86 pt. Applied those as column floors, allocating the
+remaining space in proportion to tabulary's natural weights. This removed
+the overfull boxes, but the time column could still break inside a duration.
+Measuring the complete duration as a TeX box gave a 44 pt lower bound for
+that column.
+
+The measured combination, including the duration bound, retained both
+duration breaks and produced four sequence pages (22 total) with no
+overfull boxes. The equal-width control took six sequence pages (24 total)
+and the manual profile took three (21 total). The measured PDF repeated the
+sequence header and retained the matrix lead-in, the sequence heading, and
+the intact short table. The optimized Typst control had 23 pages and six
+landscape pages. The extra landscape page in the measured variant comes
+from the lesson sequence.
+
+For four interleaved direct TeX builds, the measured variant took a median
+1.125 s after the widths were supplied, and the manual control took 1.150 s.
+These times exclude Pandoc and measurement. The scratch measurement sweep
+alone took 1.73 s in one direct engine run. Optimized Typst took a median
+1.585 s end to end against 0.820 s unoptimized (1.93×, within 2.1×).
+
+This test leaves the exporter unchanged. A useful follow-up would be to
+inspect which rows set the page breaks at the measured widths, and test
+a small number of TeX-measured width exchanges against those rows. The
+full sweep is a diagnostic rather than a candidate for routine export.
