@@ -850,3 +850,53 @@ so far come from one document. The next question is whether portrait
 fit can be checked during a normal Tectonic export while retaining
 TeX's overflow diagnostics and ordinary longtable breaks. Keep the
 Typst default and leave the recurring experiment paused.
+
+## Reusing orientation measurements across normal TeX passes
+
+The scratch exporter measured the portrait tabular before its lead-in,
+applied the choice immediately, and wrote the table ordinal and choice
+to the current export's .aux file. The next TeX pass read and rewrote
+the same choice and skipped the probe. Tectonic ran twice for both the
+lesson-plan baseline and the trial. Its trace verified that the first
+pass measured all five eligible tables and the second reused all five
+choices. A control made the same measurements on every pass for timing.
+
+The first-pass trial reproduced the earlier separate-probe result,
+including identical PDF text and word-box geometry. It used 24 pages
+with eight landscape pages, down from 26 with eleven. The matrix and
+its lead-ins stayed together on page 3, the sequence heading stayed with
+its landscape table on page 12, and the short table stayed whole on
+portrait page 23. The repeated headers, font choices, and duration
+phrase breaks matched the earlier orientation trial. TeX reported 48
+overfull boxes in the discarded first-pass probes and zero in the
+second pass. The matched LaTeX control and optimized Typst remain the
+equivalent-landscape references at 21 and 23 pages respectively, with
+six landscape pages each.
+
+The public example, the synthetic portrait, reordered landscape and
+already-fitting cases, the original Markdown thesis summary, static LISS
+methodology with displayed code, and the technology report preserved
+their extracted text and page breaks. The static LISS export did not
+execute analysis code.
+
+A synthetic four-column table exposed the limit of the fit test. The
+portrait box fit within a page, but a 22-character inline code token
+overflowed its fixed-width column by 22.23 pt after rotation was
+cancelled. The PDF had overlapping words in all three affected rows.
+The existing landscape export had no overfull boxes and no overlap.
+The outer tabular width reflects the fixed column widths and therefore
+misses overflow inside individual cells.
+
+Five interleaved end-to-end runs gave medians of 1.34 s for the
+baseline, 1.44 s with .aux reuse, and 1.44 s when measuring again on
+each pass. The in-export probe added about 0.10 s. Reusing the choice
+eliminated the duplicate measurement but yielded no discernible timing
+gain here. Optimized Typst took 1.52 s against 0.79 s without its
+pagination optimizer, or 1.92× against the 2.1× limit.
+
+The .aux handoff works within the normal run. Keep the orientation
+change experimental until the fit check can reject the demonstrated
+cell overflow. The next question is whether the probe can detect that
+overflow with TeX's own line measurements while retaining native
+longtable flow. The test can start with ordinary in-export measurement
+on each pass given the timing result for .aux reuse.
