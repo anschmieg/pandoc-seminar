@@ -1110,3 +1110,68 @@ Next layout question. Can the measured cell-overflow check safely reject
 portrait candidates that overflow while allowing the short lesson-plan
 table to stay whole in portrait? Verify the same behavior on a synthetic
 table that needs landscape and one with a clean portrait fit.
+
+## Static Quarto fence preparation for the width audit
+
+The static Results and Conclusion fixtures contain bare Quarto language
+fences such as `{r}`. Pandoc's Markdown reader treated parts of them as
+prose or inline code. The same edge-reaching text reproduced with native
+Pandoc/Tectonic at A4, 25.4 mm margins and 11 pt Libertinus Serif. This is
+a source-preparation issue for static Quarto input.
+
+For corpus work, `prepare-static-quarto.py` changes the language attribute
+of closed, separated, top-level `{language}` fences to Pandoc's
+`{.language}` syntax. It reads from stdin and writes a derived copy to
+stdout. It preserves the code, including chunk directives, and skips
+fences with additional attributes and unclosed fences. A Mermaid block
+becomes a static code block. No code ran and no datasets were fetched.
+For example, from the checkout:
+
+```sh
+uv run --no-project python experiments/latex/prepare-static-quarto.py \
+  < "$original_qmd" > "$scratch/derived.md"
+```
+
+All 19 Results chunks and the Conclusion chunk matched the original
+chunk bodies in the prepared Pandoc AST. Results recovered two tables
+and now uses 14 LaTeX pages with one landscape page, compared with 11
+portrait pages before preparation. Its rightmost word box moved from
+1.8 pt beyond the physical page edge to 36.5 pt inside the right margin
+region. All remaining width warnings are associated with inline code.
+The prepared Results input uses 12 portrait pages in optimized Typst.
+Conclusion stays four portrait pages in both backends. Its LaTeX
+overfull warning cleared, and its rightmost word box stays within 2 pt
+of the intended margin. Native Pandoc/Tectonic still extends displayed
+code to the page edge on the prepared inputs. Seminar's existing
+displayed-code wrapping handles that distinct failure.
+
+The matched-geometry warning audit also reproduced the methodology's
+57.60 pt inline-code warning and the economics term paper's bounded cell
+warnings in native LaTeX. The displayed-code methodology control stayed
+clean in both exporters. The converted thesis still has prose and cell
+warnings, including a sub-point table warning, after the large native
+table alignment failures are handled. A math-adjacent Results warning
+cleared with the fence preparation. The audited cases yielded no
+confirmed URL overflow.
+
+Four interleaved runs gave median Results export times of 1.193 s for
+the original static input and 1.542 s for the prepared input, which
+includes the additional code blocks and tables. In the same session,
+optimized Typst took a median 1.510 s on the original lesson plan,
+against 0.793 s with optimization disabled. Its pagination overhead
+was 1.90× against the 2.1× limit.
+
+The public example stayed at three pages. The original lesson plan
+retained the reviewed geometry in both LaTeX modes and optimized Typst:
+23 pages and eight landscape pages profile-free, 21 and six for the
+matched LaTeX control, and 23 and six for optimized Typst. The matched
+layout retains all three placement checks and repeated headers without
+substantial word-box overlap. Profile-free LaTeX still places the whole
+short table in landscape. The font and paragraph settings are unchanged.
+All 35 tests passed.
+
+Keep Typst as the production default. Audit the remaining real inline
+code cases against native line-breaking options on the normalized inputs,
+and compare the genuinely bounded table failures separately. The source
+preparation leaves exporter defaults and the original corpus inputs
+intact.
