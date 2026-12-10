@@ -1747,3 +1747,65 @@ representative corpus for migration readiness. Identify which
 remaining overflows, placement differences or compatibility issues
 are materially visible in the academic exports, and distinguish
 them from limitations seen only in synthetic fixtures.
+
+## Migration readiness with Pandoc 3.14
+
+The profile-free candidate exported all ten representative inputs.
+Optimized Typst exported eight, with the converted full thesis and
+the economics paper still affected by their content-type and
+unresolved-reference errors. The published Markdown thesis summary
+is a separate input and exported cleanly in both. The static LISS
+checks ran Pandoc only. Julia's Zulassungsarbeit remains pending.
+
+| Input | LaTeX pages | Typst pages | Main finding |
+| --- | ---: | ---: | --- |
+| Public example | 3 | 4 | Cover, contents, captions, references, and both lists present |
+| Thesis summary | 2 | 2 | Both layouts stayed within the page margins |
+| Full thesis, converted | 22 | Failed | The derived input needs native math restored |
+| LISS introduction | 3 | 3 | Clean in both |
+| LISS methodology, both variants | 6 each | 6 each | Clean in both |
+| LISS Results, static | 14 | 12 | Displaying the long expression clears the LaTeX margin intrusion |
+| LISS conclusion, static | 4 | 4 | Clean in both |
+| Economics paper | 10 | Failed | LaTeX's fixed-cell diagnostics match native TeX |
+| Technology report | 6 | 7 | Both layouts stayed within the page margins |
+
+The remaining 14.14 pt and 0.77 pt warnings in the repaired thesis
+came from escaped inline math in table headings. A local derivative
+restores four explicitly marked inline expressions to native Math
+nodes, retaining their TeX payload and surrounding structure. Both
+Seminar and stock Pandoc/Tectonic then used 22 pages, with no width
+warnings, off-page word boxes or substantial overlap. The smallest
+right-edge clearance in Seminar improved from 56.7 pt to 70.1 pt.
+The new synthetic fixed-width regression reproduces the literal
+heading overflow and verifies that native inline math fits. The
+correction belongs in the derived source. All 48 tests passed.
+
+The static Results document still protrudes about 27 pt into its
+right margin if the long expression is kept inline. Extra inline
+break opportunities at spaces and closing delimiters had no effect.
+The verified displayed-code derivative retains all content and
+clears the warning in Seminar. The economics paper's explicit-width
+cells still give 5.64, 6.25 and 13.97 pt diagnostics, reproduced
+at the same geometry by stock Pandoc/Tectonic. Its page margins
+and word boxes show no clipping or substantial overlap. The review
+provides no basis for broad automatic redistribution.
+
+The original lesson plan kept all three placements and repeated
+headers. Its checked LaTeX pages were raster-identical to the prior
+revision, with no substantial overlap or out-of-page text. The
+profile-free candidate used 22 pages and seven landscape pages.
+At matched orientation, LaTeX used 21 pages and Typst used 23, with
+six landscape pages each. LaTeX rotates the A4 page box and Typst
+uses a landscape A4 page box. Four interleaved runs gave a 1.430 s
+LaTeX median and Typst medians of 1.382 s optimized and 0.753 s
+without optimization, or 1.84× against the 2.1× limit.
+
+Recommend adopting profile-free LaTeX as the production default
+with Pandoc 3.14 or newer, subject to Adrian's approval. The
+remaining limits are the extra automatic landscape page, native
+warnings for some explicit narrow cells, source preparation for
+converted math and unusually long inline expressions, and the
+synthetic cases that stranded a portrait-table lead-in or used an
+extra List of Figures page. A figure-heavy independent academic
+source remains unavailable. The open decision is whether to
+authorize the separate production change.
