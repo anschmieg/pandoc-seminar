@@ -1652,3 +1652,53 @@ near the page boundary when an equivalent uncaptioned table stays
 whole. Compare the native layout first. A captioned table currently
 skips the TeX reservation probe because the caption can carry
 numbering, anchors and notes.
+
+## Keep short captioned portrait tables whole
+
+Near a page boundary, stock Pandoc/Tectonic and the prior exporter
+split a six-row captioned table between pages 1 and 2 at A4, 25.4 mm
+margins and 11 pt Libertinus Serif. With more room on page 1, the
+uncaptioned control fit there while the captioned table still split.
+A caption spanning three lines reproduced the split. None of these
+fixtures had width overflow.
+
+The short-table reservation now also covers simple captioned portrait
+tables. A one-table hook reads the actual first header box, including
+the caption, along with the body chunk and final footer before
+`longtable` starts placing rows. It uses the existing height limit
+and lets LaTeX place the same boxes, so the caption and its label
+are typeset only once. The hook relies on the internal
+`longtable` start and boxes. It applies when the full body fits in
+one chunk and the first header box is available. Captions or cells
+with notes and other unsupported content keep native flow.
+[Longtable package source](https://github.com/latex3/latex2e/blob/main/required/tools/longtable.dtx)
+
+The six rows and caption now share page 2 in a two-page export.
+The PDF destination, cross-reference and List of Tables entry point
+to that page. The three-line caption also stays with its rows.
+The roomy fixture stays on one page. A six-row table with tall
+rows continues across three table pages as before, and the caption
+footnote control keeps its prior layout. The regression exercises
+the page-boundary case and passed with Pandoc 3.13 and 3.14.
+All 28 LaTeX tests and 18 shared tests passed.
+
+The public example, both thesis versions, the static LISS cases and
+two other academic inputs retained their page counts, word boxes
+and width diagnostics. The profile-free lesson plan retained all
+three placements and repeated headers at 22 pages and seven
+landscape pages. The checked placement pages were raster-identical
+to the control, with no substantial word-box overlap or out-of-page
+text. At matched orientation, LaTeX used 21 pages and optimized
+Typst used 23, with six landscape pages each. LaTeX rotates the A4
+page box and Typst uses a landscape A4 page box.
+
+Four interleaved runs with Pandoc 3.14 gave medians of 0.959 s for
+the candidate and 0.973 s for the control on the captioned fixture.
+On the lesson plan they took 1.428 s and 1.437 s, respectively.
+Installed Typst took 1.356 s optimized and 0.760 s without
+optimization, or 1.79× against the 2.1× limit.
+
+A nearby heading and lead-in can still stay on the previous page
+when the reserved table moves. Next, check whether a supported
+native mechanism can keep a short portrait table with its immediate
+lead-in without moving unrelated prose.

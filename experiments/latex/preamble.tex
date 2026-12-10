@@ -66,6 +66,30 @@
   \endgroup
 }
 
+% At longtable start, the first head includes the real caption and box 0
+% holds the first body chunk. A short table fits entirely in that chunk.
+\makeatletter
+\newcommand{\SeminarReserveCaptionedTable}[1]{%
+  \AddToHookNext{env/longtable/begin}{%
+    \ifnum\LTchunksize>#1\relax
+      \let\SeminarLongtableStart\LT@start
+      \def\LT@start{%
+        \ifvoid\LT@firsthead\else
+          \begingroup
+            \dimen0=\dimexpr\ht\LT@firsthead+\dp\LT@firsthead
+              +\ht\z@+\dp\z@+\ht\LT@lastfoot+\dp\LT@lastfoot+\LTpre+\LTpost\relax
+            \ifdim\dimen0<\SeminarShortTableLimit
+              \Needspace{\dimen0}%
+            \fi
+          \endgroup
+        \fi
+        \SeminarLongtableStart
+      }%
+    \fi
+  }%
+}
+\makeatother
+
 % Measure candidates with the same TeX paragraph settings.
 % Repacking a line drops its protrusion kerns, so restore those kerns
 % before checking whether TeX can fit the line into the assigned width.

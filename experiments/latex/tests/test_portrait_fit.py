@@ -44,6 +44,28 @@ def identifier_fixture(length):
 
 
 class PortraitFitTest(unittest.TestCase):
+    def test_short_captioned_table_stays_whole_near_a_page_boundary(self):
+        rows = "".join(f"| Record{index} | Measurement accepted. |\n" for index in range(1, 7))
+        source = (
+            "---\nlist-of-tables: true\n---\n\n"
+            "See \\autoref{tbl-compact}.\n\nOpening text.\n\n"
+            "```{=latex}\n\\vspace*{.81\\textheight}\n```\n\n"
+            "| Group | Observation |\n|---|---|\n" + rows
+            + "\n: Compact caption {#tbl-compact}\n\nClosing text.\n"
+        )
+        _, native, _ = export(source, r"\renewcommand{\SeminarReserveCaptionedTable}[1]{}")
+        self.assertEqual(sum("Record" in page for page in native.split("\f")), 2)
+
+        landscape, text, log = export(source)
+        self.assertEqual(landscape, [False, False])
+        table_pages = [page for page in text.split("\f") if "Record" in page]
+        self.assertEqual(len(table_pages), 1)
+        self.assertTrue(all(f"Record{index}" in table_pages[0] for index in range(1, 7)))
+        self.assertIn("Table 1: Compact caption", table_pages[0])
+        self.assertIn("See Table 1.", text)
+        self.assertRegex(text, r"1\s+Compact caption\s+(?:\.\s+)+2\b")
+        self.assertNotIn("Overfull", log)
+
     def test_table_that_fits_a_blank_portrait_page_keeps_rows_together(self):
         detail = "Compare the readings and review the evidence before writing the synthesis."
         rows = "".join(

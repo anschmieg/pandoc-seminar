@@ -402,9 +402,8 @@ local function safe_measurement_content(blocks, allow_links)
   return safe
 end
 
-local function can_measure_table(tbl, allow_links)
-  if tbl.identifier ~= "" or tbl.caption.short or #tbl.caption.long > 0
-    or #tbl.bodies ~= 1 or #tbl.head.rows ~= 1 or #tbl.foot.rows > 0 then return end
+local function simple_table_cells(tbl, allow_links)
+  if #tbl.bodies ~= 1 or #tbl.head.rows ~= 1 or #tbl.foot.rows > 0 then return end
   local body = tbl.bodies[1]
   if body.row_head_columns > 0 or #body.head > 0 then return end
   for _, rows in ipairs({tbl.head.rows, body.body}) do
@@ -416,6 +415,11 @@ local function can_measure_table(tbl, allow_links)
     end
   end
   return true
+end
+
+local function can_measure_table(tbl, allow_links)
+  return tbl.identifier == "" and not tbl.caption.short and #tbl.caption.long == 0
+    and simple_table_cells(tbl, allow_links)
 end
 
 local function measurement_tabular(tbl, allow_links)
@@ -436,6 +440,10 @@ end
 
 local function short_table_measurement(tbl)
   if not short_table(tbl) then return end
+  if #tbl.caption.long > 0 and not tbl.caption.short
+    and safe_measurement_content(tbl.caption.long) and simple_table_cells(tbl) then
+    return latex(("\\SeminarReserveCaptionedTable{%d}"):format(#tbl.bodies[1].body))
+  end
   local tabular = measurement_tabular(tbl)
   if tabular then return latex("\\SeminarReserveTable{" .. tabular .. "}") end
 end
