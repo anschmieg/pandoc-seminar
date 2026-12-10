@@ -333,6 +333,24 @@ local measurable_inline = {
   Code = true,
 }
 
+local function safe_measurement_content(blocks)
+  local safe = true
+  blocks:walk({
+    Block = function(block)
+      if block.t ~= "Plain" and block.t ~= "Para" then safe = false end
+    end,
+    Inline = function(inline)
+      if not measurable_inline[inline.t]
+        and not (inline.t == "Span" and inline.identifier == "")
+        and not (inline.t == "RawInline" and inline.format == "latex"
+          and (inline.text == phrase_break or inline.text == phrase_slack)) then
+        safe = false
+      end
+    end,
+  })
+  return safe
+end
+
 local function can_measure_table(tbl)
   if tbl.identifier ~= "" or tbl.caption.short or #tbl.caption.long > 0
     or #tbl.bodies ~= 1 or #tbl.head.rows ~= 1 or #tbl.foot.rows > 0 then return end
@@ -341,21 +359,8 @@ local function can_measure_table(tbl)
   for _, rows in ipairs({tbl.head.rows, body.body}) do
     for _, row in ipairs(rows) do
       for _, cell in ipairs(row.cells) do
-        if cell.row_span ~= 1 or cell.col_span ~= 1 then return end
-        local safe = true
-        cell.contents:walk({
-          Block = function(block)
-            if block.t ~= "Plain" and block.t ~= "Para" then safe = false end
-          end,
-          Inline = function(inline)
-            if not measurable_inline[inline.t]
-              and not (inline.t == "RawInline" and inline.format == "latex"
-                and (inline.text == phrase_break or inline.text == phrase_slack)) then
-              safe = false
-            end
-          end,
-        })
-        if not safe then return end
+        if cell.row_span ~= 1 or cell.col_span ~= 1
+          or not safe_measurement_content(cell.contents) then return end
       end
     end
   end
@@ -378,6 +383,52 @@ local function short_table_measurement(tbl)
   if #tbl.bodies ~= 1 or #tbl.bodies[1].body > 6 then return end
   local tabular = measurement_tabular(tbl)
   if tabular then return latex("\\SeminarReserveTable{" .. tabular .. "}") end
+end
+
+local function natural_width_fallback(tbl)
+  local count = #tbl.colspecs
+  if count < 2 then return end
+  for _, colspec in ipairs(tbl.colspecs) do
+    if type(colspec[2]) == "number" then return end
+  end
+  if not safe_measurement_content(tbl.caption.long) then return end
+  if tbl.caption.short and not safe_measurement_content(pandoc.Blocks({pandoc.Plain(tbl.caption.short)})) then
+    return
+  end
+
+  -- Measure the column alignment without executing its caption or label.
+  local probe = tbl:clone()
+  probe.identifier = ""
+  probe.caption = pandoc.Caption({})
+  local tabular = measurement_tabular(probe)
+  if not tabular then return end
+
+  local wrapped = tbl:clone()
+  local widths = compact_widths(tbl, {})
+  local total = 0
+  for _, width in ipairs(widths or {}) do total = total + width end
+  for column, colspec in ipairs(wrapped.colspecs) do
+    wrapped.colspecs[column] = {colspec[1], widths and widths[column] / total or 1 / count}
+  end
+  avoid_rounded_width_overflow(wrapped)
+  return {
+    latex("\\SeminarMeasureNaturalWidth{" .. tabular .. "}\\ifSeminarWideTable"),
+    wrapped, latex("\\else"), tbl, latex("\\fi"),
+  }
+end
+
+local function fit_section_tables(section)
+  local blocks = pandoc.Blocks({})
+  for _, block in ipairs(section.content) do
+    local fallback
+    if block.t == "Div" then
+      fit_section_tables(block)
+    elseif block.t == "Table" then
+      fallback = natural_width_fallback(block)
+    end
+    blocks:extend(fallback or {block})
+  end
+  section.content = blocks
 end
 
 local function measured_tall_row(tbl)
@@ -409,7 +460,9 @@ function Pandoc(doc)
   local profile = profile_path and dofile(profile_path) or {}
   local tables, starts, ordinal = {}, {}, 0
   for index, block in ipairs(doc.blocks) do
-    if block.t == "Table" then
+    if block.t == "Div" then
+      fit_section_tables(block)
+    elseif block.t == "Table" then
       ordinal = ordinal + 1
       local spec = profile[ordinal] or {}
       if spec.landscape == nil and not spec.reserve_pt then

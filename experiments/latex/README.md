@@ -556,3 +556,32 @@ the native table exceeds its local line width. Verify that a fitting
 captioned table retains its native layout and that the caption and its
 references appear once. Keep the separately bounded-cell warnings as a
 different regression case.
+
+## Measured fallback for nested natural-width tables
+
+For simple natural-width tables directly inside section Divs, TeX measures
+the native table alignment against the local line width. Only measured
+overflow activates wrapping columns. The wrapping branch reuses the compact
+allocator when applicable and otherwise uses equal paragraph widths.
+Captions and identifiers are omitted from the probe and remain on the
+chosen table; tables with explicit widths or unsupported content keep their
+existing path.
+
+A synthetic fitting table matched native laid-out text. Its overflowing
+counterpart wrapped with no overfull boxes, kept its final numeric cell,
+and emitted one caption and a resolved reference. All four regression
+tests passed. The derived thesis kept 22 pages and lost both table-wide
+alignment overflows. Some cell and prose warnings remain, the largest
+about 14 pt. The public example and LISS methodology fixture compiled.
+
+Four interleaved thesis exports had medians of 1.505 s with the fallback
+and 1.455 s in the previous control. The local lesson plan remained
+21 pages with six landscape pages and all three placement checks passed.
+Optimized Typst used 23 pages with the same six landscape pages. The
+Typst-only timing median was 1.745 s optimized and 0.825 s unoptimized
+(2.12× in this run, slightly above 2.1×); the Typst code was unchanged.
+
+Next question. The original academic Markdown still has visible overflow
+inside already-wrapped cells. Identify a minimal case and compare native
+TeX breaking behavior before adjusting any column widths or hyphenation
+defaults.

@@ -27,6 +27,15 @@
 }
 
 \newsavebox{\SeminarTableBox}
+\newif\ifSeminarWideTable
+\newcommand{\SeminarMeasureNaturalWidth}[1]{%
+  \par
+  \sbox{\SeminarTableBox}{\SeminarTableParagraphs#1}%
+  \SeminarWideTablefalse
+  \ifdim\wd\SeminarTableBox>\linewidth
+    \SeminarWideTabletrue
+  \fi
+}
 \newif\ifSeminarTallRow
 \newcommand{\SeminarMeasureRow}[1]{%
   \par
