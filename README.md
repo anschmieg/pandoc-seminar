@@ -70,9 +70,9 @@ Keep your own documents outside the checkout. To update a clone, run
 with its heading when one immediately precedes it. The default can test up
 to three table lead-ins in one layout, prioritizing moves that could free
 a whole page. In the same trial it can also try moving a short opening
-fragment of a split table onto the continuation page. It reuses measured
-table widths and keeps the original export
-if validation fails or the time budget expires. Set
+fragment of a split table onto the continuation page. If the combined
+change fails validation, it can retry a smaller change within the same
+time budget. If no trial passes, it keeps the original export. Set
 `seminar-pagination: false` to skip the pass or
 `seminar-pagination: thorough` to try more candidates.
 
@@ -100,7 +100,8 @@ keeping the same on-page positions after the table. This applies to automatic
 landscape pages and portrait tables that start on a new page.
 
 Thorough mode considers up to 12 alternative breaks and up to 12 lead-in moves,
-checking each against the layout with any earlier accepted changes.
+checking each against the layout with any earlier accepted changes. Both modes
+reuse table widths and orientations measured in the original layout.
 
 ## Cover and contents
 

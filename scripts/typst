@@ -72,6 +72,13 @@ def selection_input(breaks):
     return ["--input", "seminar-breaks=" + ",".join(map(str, breaks))]
 
 
+MEASURE_TABLES = ("--input", "seminar-measure-tables=true")
+
+
+def table_inputs(layout):
+    return ["--input", "seminar-table-layout=" + json.dumps(layout.tables)] if layout.tables else []
+
+
 def probe(engine, source, options, breaks):
     result = subprocess.run(probe_command(engine, source, options, breaks),
                             capture_output=True, text=True, check=True)
@@ -99,6 +106,7 @@ class Layout:
         self.positions = {}
         self.groups = {}
         self.openings = {}
+        self.table_blocks = set()
         self.table_leads = {}
         block_pages = {}
         for item in data["anchors"]:
@@ -109,6 +117,9 @@ class Layout:
                 continue
             if kind == "table-lead":
                 self.table_leads.setdefault(block, set()).add(key["opening"])
+                continue
+            if kind == "table":
+                self.table_blocks.add(block)
                 continue
             identifier = (block, unit, kind)
             page = position["page"]
@@ -208,8 +219,9 @@ def improves(current, trial, candidate, opening):
     return True
 
 
-def choose_breaks(engine, source, options):
-    current = probe(engine, source, options, [])
+def choose_breaks(engine, source, options, current=None):
+    if current is None:
+        current = probe(engine, source, options, [])
     accepted = []
     trials = 0
     for candidate, opening in sorted(current.openings.items()):
@@ -444,6 +456,9 @@ def fast_candidate(layout):
     leads = fast_table_candidates(layout)
     if leads:
         return leads[0]
+    split_table = fast_split_table(layout, {})
+    if split_table is not None:
+        return split_table, split_table
     for candidate, opening in sorted(layout.openings.items()):
         span = layout.spans.get(opening)
         if span and span[1] == span[0] + 1 and (
@@ -456,7 +471,7 @@ def fast_candidate(layout):
 def fast_split_table(layout, moves):
     """Prefer a small table with only its header and first row on page one."""
     candidates = {}
-    for table in layout.table_leads.keys() - moves.keys():
+    for table in layout.table_blocks - moves.keys():
         span = layout.spans.get(table)
         if span is None or span[1] != span[0] + 1 or layout.openings.get(table) != table:
             continue
@@ -492,13 +507,30 @@ def start_trial(stack, command):
     return process
 
 
+def export_trial(engine, args, options, source, breaks, deadline, accept):
+    output = Path(args[-1])
+    with tempfile.TemporaryDirectory(prefix="seminar-export-", dir=output.parent) as directory:
+        candidate = Path(directory) / output.name
+        with ExitStack() as trial:
+            inspection = start_trial(trial, probe_command(engine, str(source), options, breaks))
+            export = start_trial(trial, [engine, "compile", *selection_input(breaks),
+                                        *args[1:-2], str(source), str(candidate)])
+            if not accept(read_layout(*collect(inspection, deadline))):
+                return False
+            _, stderr = collect(export, deadline)
+            if "converge" in stderr.lower():
+                return False
+            candidate.replace(output)
+            return True
+
+
 def compile_fast(engine, args, source_text, options):
-    source, output = map(Path, args[-2:])
+    source = Path(args[-2])
     command = [engine, *args]
     with ExitStack() as temporary:
         started = time.monotonic()
         baseline = start_trial(temporary, probe_command(
-            engine, str(source), [*options, "--input", "seminar-measure-tables=true"], [],
+            engine, str(source), [*options, *MEASURE_TABLES], [],
         ))
         code = subprocess.call(command)
         if code:
@@ -510,48 +542,42 @@ def compile_fast(engine, args, source_text, options):
             if choice is None:
                 return code
             first, second = choice
-            candidate_source = source
-            breaks = []
-            split_table = None
-            if isinstance(second, list):
-                moves = dict(fast_table_candidates(current)[:3])
-                split_table = fast_split_table(current, moves)
-                if split_table is not None:
-                    breaks = [split_table]
-                variant = temporary.enter_context(tempfile.NamedTemporaryFile(
-                    mode="w", encoding="utf-8", suffix=".typ", dir=source.parent,
-                ))
-                variant.write(with_table_leads(source_text, moves))
-                variant.flush()
-                candidate_source = Path(variant.name)
-            else:
-                breaks = [first]
-            measurements = ["--input", "seminar-table-layout=" + json.dumps(current.tables)]
-            with tempfile.TemporaryDirectory(prefix="seminar-export-", dir=output.parent) as directory:
-                candidate_output = Path(directory) / output.name
-                with ExitStack() as trial:
-                    inspection = start_trial(trial, probe_command(
-                        engine, str(candidate_source), [*options, *measurements], breaks,
-                    ))
-                    export = start_trial(trial, [
-                        engine, "compile", *selection_input(breaks), *measurements, *args[1:-2],
-                        str(candidate_source), str(candidate_output),
-                    ])
-                    revised = read_layout(*collect(inspection, deadline))
-                    accepted = (
-                        keeps_table_moves(current, revised, moves, split_table)
-                        if isinstance(second, list) else improves(current, revised, first, second)
+            measurements = table_inputs(current)
+            trial_args = [args[0], *measurements, *args[1:]]
+            query_options = [*options, *measurements]
+            if not isinstance(second, list):
+                if export_trial(engine, trial_args, query_options, source, [first], deadline,
+                                lambda revised: improves(current, revised, first, second)):
+                    print("Seminar pagination improved 1 page break(s).", file=sys.stderr)
+                return code
+
+            moves = dict(fast_table_candidates(current)[:3])
+            split_table = fast_split_table(current, moves)
+            plans = [(moves, split_table)]
+            if split_table is not None:
+                plans.append((moves, None))
+            elif len(moves) > 1:
+                plans.append(({first: second}, None))
+            variant = temporary.enter_context(tempfile.NamedTemporaryFile(suffix=".typ", dir=source.parent))
+            for proposed_moves, proposed_split in plans:
+                trial_started = time.monotonic()
+                Path(variant.name).write_text(with_table_leads(source_text, proposed_moves), encoding="utf-8")
+                breaks = [proposed_split] if proposed_split is not None else []
+                try:
+                    accepted = export_trial(
+                        engine, trial_args, query_options, Path(variant.name), breaks, deadline,
+                        lambda revised: keeps_table_moves(current, revised, proposed_moves, proposed_split),
                     )
-                    if accepted:
-                        _, stderr = collect(export, deadline)
-                        if "converge" not in stderr.lower():
-                            candidate_output.replace(output)
-                            if isinstance(second, list):
-                                print(f"Seminar pagination moved lead-ins onto {len(moves)} table page(s).", file=sys.stderr)
-                                if split_table is not None:
-                                    print("Seminar pagination kept a split table together.", file=sys.stderr)
-                            else:
-                                print("Seminar pagination improved 1 page break(s).", file=sys.stderr)
+                except (ValueError, KeyError, TypeError, subprocess.CalledProcessError):
+                    accepted = False
+                if accepted:
+                    print(f"Seminar pagination moved lead-ins onto {len(proposed_moves)} table page(s).", file=sys.stderr)
+                    if proposed_split is not None:
+                        print("Seminar pagination kept a split table together.", file=sys.stderr)
+                    break
+                # Retry only when another trial of similar duration fits.
+                if time.monotonic() - trial_started >= deadline - time.monotonic():
+                    break
         except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
             pass  # The baseline PDF is already available.
         return code
@@ -573,7 +599,10 @@ def compile_pdf(engine, args):
             ):
                 return subprocess.call(command)
             return compile_fast(engine, args, source_text, options)
-        breaks, layout = choose_breaks(engine, source, options)
+        layout = probe(engine, source, [*options, *MEASURE_TABLES], [])
+        measurements = table_inputs(layout)
+        options = [*options, *measurements]
+        breaks, layout = choose_breaks(engine, source, options, layout)
         if layout.table_leads:
             # Keep the temporary source beside Pandoc's file so Typst resolves
             # relative resources and imports from the same directory.
@@ -587,7 +616,7 @@ def compile_pdf(engine, args):
                         file=sys.stderr,
                     )
                     return subprocess.call([
-                        engine, "compile", *selection_input(breaks), *args[1:-2],
+                        engine, "compile", *selection_input(breaks), *measurements, *args[1:-2],
                         str(variant), args[-1],
                     ])
     except subprocess.CalledProcessError as error:
@@ -597,7 +626,7 @@ def compile_pdf(engine, args):
     else:
         if breaks:
             print(f"Seminar pagination improved {len(breaks)} page break(s).", file=sys.stderr)
-            return subprocess.call([engine, "compile", *selection_input(breaks), *args[1:]])
+            return subprocess.call([engine, "compile", *selection_input(breaks), *measurements, *args[1:]])
     return subprocess.call(command)
 
 

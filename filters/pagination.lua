@@ -160,6 +160,9 @@ function Pandoc(doc)
 
   local blocks = pandoc.Blocks({})
   for index, contents in ipairs(marked) do
+    if doc.blocks[index].t == "Table" then
+      blocks:insert(pandoc.RawBlock("typst", marker(index, 0, 0, "table")))
+    end
     local opening = openings[index]
     if opening then
       blocks:insert(pandoc.RawBlock("typst", string.format(

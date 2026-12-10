@@ -16,6 +16,7 @@ choose_breaks = engine["choose_breaks"]
 keeps_table_layout = engine["keeps_table_layout"]
 keeps_table_moves = engine["keeps_table_moves"]
 fast_candidate = engine["fast_candidate"]
+compile_fast = engine["compile_fast"]
 
 
 def layout(anchors, pages=8, opening=3, candidate=2, groups=None):
@@ -68,6 +69,25 @@ IMPROVED = [
 
 
 class PaginationTests(unittest.TestCase):
+    def test_fast_pass_retries_lead_ins_when_the_extra_break_is_rejected(self):
+        baseline = layout(BASE)
+        export = Mock(side_effect=[False, True])
+        with tempfile.TemporaryDirectory() as directory:
+            source = str(Path(directory) / "input.typ")
+            output = str(Path(directory) / "output.pdf")
+            with patch.dict(compile_fast.__globals__, {
+                "start_trial": Mock(),
+                "collect": Mock(return_value=("", "")),
+                "read_layout": Mock(return_value=baseline),
+                "fast_candidate": Mock(return_value=(5, [4])),
+                "fast_table_candidates": Mock(return_value=[(5, [4])]),
+                "fast_split_table": Mock(return_value=7),
+                "export_trial": export,
+                "time": Mock(monotonic=Mock(side_effect=[0, 1, 1, 1.1, 1.1, 1.1])),
+            }), patch.object(subprocess, "call", return_value=0):
+                self.assertEqual(compile_fast("typst", ["compile", source, output], "", []), 0)
+        self.assertEqual([call.args[4] for call in export.call_args_list], [[7], []])
+
     def test_batch_keeps_split_table_together_after_an_earlier_page_is_removed(self):
         baseline = [
             (1, 0, "heading", 1, 72),
