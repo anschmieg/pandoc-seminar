@@ -498,3 +498,33 @@ without a special math filter or Quarto code execution. The prototype
 produces 22 and 6 pages respectively. Both still have overfull warnings, and
 the static methodology copy lacks one bibliography entry. These are useful
 layout fixtures, with that citation limitation recorded in the local corpus.
+
+## Corpus overflow audit and displayed code
+
+Matched Pandoc/Tectonic controls reproduced visible overflow in the repaired
+thesis and methodology fixtures and both Nextcloud academic documents.
+The full thesis includes an oversized table alignment. The two shorter
+academic documents have table-cell overflows of up to about 14 and 33 pt.
+In the methodology fixture the dominant problem is displayed verbatim,
+with lines reaching about 243 pt beyond the available width. That case
+was independent of the table sizing and pagination filters.
+
+The LaTeX preamble now uses [fvextra](https://ctan.org/pkg/fvextra) to wrap
+displayed plain and syntax-highlighted code at spaces. It does not change
+inline code or enable arbitrary breaks within a token. The synthetic
+regression confirms both types retain their end markers with no overfull
+boxes; before the change both end markers were outside the visible page.
+The methodology fixture remained six pages and went from 22 distinct
+overfull warnings to two. The remaining warnings are outside verbatim.
+The public example compiled and both regression tests passed.
+
+The lesson plan retained the same laid-out text, 21 pages, six landscape
+pages and all three placement checks. Optimized Typst used 23 pages and
+six landscape pages. Across four interleaved exports, LaTeX medians were
+1.310 s with code wrapping and 1.295 s without it. Typst medians were
+1.575 s with optimization and 0.800 s without (1.97×, within 2.1×).
+
+Next question. Can the oversized table alignment in the thesis be traced to
+a specific construct in the HTML-derived Markdown, and can native column
+allocation handle a minimal reproduction? Compare with the table-cell
+overflows in the original academic Markdown before changing table defaults.

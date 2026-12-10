@@ -2,6 +2,10 @@
 \usepackage{needspace}
 \usepackage{xurl}
 \usepackage{ragged2e}
+\usepackage{fvextra}
+% Wrap displayed code at spaces without changing the source or inline code.
+\DefineVerbatimEnvironment{verbatim}{Verbatim}{breaklines=true}
+\AddToHook{env/Highlighting/begin}{\fvset{breaklines=true}}
 \setmainfont{LibertinusSerif-Regular.otf}[
   BoldFont=LibertinusSerif-Bold.otf,
   ItalicFont=LibertinusSerif-Italic.otf,
