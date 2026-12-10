@@ -253,22 +253,33 @@ def with_table_leads(source, moves):
 
 
 def keeps_table_layout(current, trial, table, leads):
-    span = current.spans[table]
-    revised = trial.spans.get(table)
-    if revised is None:
+    return keeps_table_moves(current, trial, {table: leads})
+
+
+def keeps_table_moves(current, trial, moves):
+    offset = 0
+    table_offsets = {}
+    moved = set()
+    for table, leads in sorted(moves.items()):
+        span = current.spans[table]
+        revised = trial.spans.get(table)
+        if revised is None:
+            return False
+        new_offset = revised[0] - span[0]
+        if new_offset not in (offset, offset - 1) or revised[1] != span[1] + new_offset:
+            return False
+        if any(trial.span(block) != (revised[0], revised[0]) for block in leads):
+            return False
+        offset = table_offsets[table] = new_offset
+        moved.update(leads)
+    if trial.pages > current.pages or (offset and trial.pages != current.pages + offset):
         return False
-    offset = revised[0] - span[0]
-    # Moving the only content on the preceding page can eliminate that page.
-    # Verify a uniform renumbering from the table onward in that case.
-    if offset not in (0, -1) or revised[1] != span[1] + offset:
-        return False
-    if trial.pages > current.pages or (offset == -1 and trial.pages != current.pages - 1):
-        return False
-    if any(trial.span(block) != (revised[0], revised[0]) for block in leads):
-        return False
-    for key in current.positions.keys() | trial.positions.keys():
-        if key[0] != table and key[0] not in leads:
-            page_offset = offset if key[0] > table else 0
+    page_offset = 0
+    for key in sorted(current.positions.keys() | trial.positions.keys()):
+        block = key[0]
+        if block in table_offsets:
+            page_offset = table_offsets[block]
+        elif block not in moved:
             if not matches(current.positions.get(key, ()), trial.positions.get(key, ()), page_offset):
                 return False
     return True
@@ -363,14 +374,13 @@ def stage_pandoc_media(args, temporary):
     return [*args[:-2], staged.name, args[-1]]
 
 
-def fast_candidate(layout):
-    """Prefer a lead-in that can vacate an entire page."""
+def fast_table_candidates(layout):
     page_blocks = {}
     for (block, _, _), positions in layout.positions.items():
         for page, _, _ in positions:
             page_blocks.setdefault(page, set()).add(block)
 
-    first_lead = None
+    full_pages, partial_pages = [], []
     for table, eligible in sorted(layout.table_leads.items()):
         span = layout.spans.get(table)
         if not span or span[0] == 1:
@@ -385,11 +395,16 @@ def fast_candidate(layout):
             continue
         candidate = (table, suffix)
         if page_blocks.get(previous, set()).issubset(suffix):
-            return candidate
-        if first_lead is None:
-            first_lead = candidate
-    if first_lead is not None:
-        return first_lead
+            full_pages.append(candidate)
+        else:
+            partial_pages.append(candidate)
+    return full_pages + partial_pages
+
+
+def fast_candidate(layout):
+    leads = fast_table_candidates(layout)
+    if leads:
+        return leads[0]
     for candidate, opening in sorted(layout.openings.items()):
         span = layout.spans.get(opening)
         if span and span[1] == span[0] + 1 and (
@@ -440,10 +455,11 @@ def compile_fast(engine, args, source_text, options):
             candidate_source = source
             breaks = []
             if isinstance(second, list):
+                moves = dict(fast_table_candidates(current)[:3])
                 variant = temporary.enter_context(tempfile.NamedTemporaryFile(
                     mode="w", encoding="utf-8", suffix=".typ", dir=source.parent,
                 ))
-                variant.write(with_table_leads(source_text, {first: second}))
+                variant.write(with_table_leads(source_text, moves))
                 variant.flush()
                 candidate_source = Path(variant.name)
             else:
@@ -461,7 +477,7 @@ def compile_fast(engine, args, source_text, options):
                     ])
                     revised = read_layout(*collect(inspection, deadline))
                     accepted = (
-                        keeps_table_layout(current, revised, first, second)
+                        keeps_table_moves(current, revised, moves)
                         if isinstance(second, list) else improves(current, revised, first, second)
                     )
                     if accepted:
@@ -469,7 +485,7 @@ def compile_fast(engine, args, source_text, options):
                         if "converge" not in stderr.lower():
                             candidate_output.replace(output)
                             if isinstance(second, list):
-                                print("Seminar pagination moved lead-ins onto 1 table page(s).", file=sys.stderr)
+                                print(f"Seminar pagination moved lead-ins onto {len(moves)} table page(s).", file=sys.stderr)
                             else:
                                 print("Seminar pagination improved 1 page break(s).", file=sys.stderr)
         except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):

@@ -14,6 +14,7 @@ Layout = engine["Layout"]
 improves = engine["improves"]
 choose_breaks = engine["choose_breaks"]
 keeps_table_layout = engine["keeps_table_layout"]
+keeps_table_moves = engine["keeps_table_moves"]
 fast_candidate = engine["fast_candidate"]
 
 
@@ -67,6 +68,26 @@ IMPROVED = [
 
 
 class PaginationTests(unittest.TestCase):
+    def test_batch_checks_later_table_moves_after_renumbering(self):
+        baseline = [
+            (1, 0, "heading", 1, 72),
+            (2, 1, "start", 2, 72), (2, 1, "end", 2, 110),
+            (3, 0, "heading", 3, 72), (4, 0, "heading", 3, 150),
+            (5, 1, "start", 4, 72), (5, 1, "end", 4, 110),
+            (6, 0, "heading", 5, 72),
+        ]
+        moved = [
+            baseline[0],
+            (2, 1, "start", 1, 100), (2, 1, "end", 1, 138),
+            (3, 0, "heading", 2, 72), (4, 0, "heading", 3, 72),
+            (5, 1, "start", 3, 100), (5, 1, "end", 3, 138),
+            (6, 0, "heading", 4, 72),
+        ]
+        original = layout(baseline, pages=5)
+        self.assertTrue(keeps_table_moves(original, layout(moved, pages=4), {2: [1], 5: [4]}))
+        shifted = [*moved[:-1], (6, 0, "heading", 4, 90)]
+        self.assertFalse(keeps_table_moves(original, layout(shifted, pages=4), {2: [1], 5: [4]}))
+
     def test_fast_pass_prioritizes_a_lead_in_that_could_free_a_page(self):
         baseline = layout([
             (1, 0, "heading", 1, 72),

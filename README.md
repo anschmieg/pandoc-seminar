@@ -67,11 +67,12 @@ Keep your own documents outside the checkout. To update a clone, run
 ## Pagination
 
 `pandoc --defaults=seminar` automatically tries to keep split content together,
-with its heading when one immediately precedes it. The default tests one
-candidate, prioritizing table lead-ins that could free a whole page. It reuses
-measured table widths and keeps the original export if the candidate fails
-validation or the time budget expires. Set `seminar-pagination: false` to skip
-the pass or `seminar-pagination: thorough` to try more candidates.
+with its heading when one immediately precedes it. The default can test up
+to three table lead-ins in one layout, prioritizing moves that could free
+a whole page. It reuses measured table widths and keeps the original export
+if validation fails or the time budget expires. Set
+`seminar-pagination: false` to skip the pass or
+`seminar-pagination: thorough` to try more candidates.
 
 Seminar considers measurable top-level blocks that span two adjacent pages, including
 paragraphs, tables, lists, quotations, line blocks, and code. Headings at any
