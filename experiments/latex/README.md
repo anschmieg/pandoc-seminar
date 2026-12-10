@@ -1271,3 +1271,48 @@ Keep Typst as the production default. Next question. Identify the
 remaining thesis prose overflow in a minimal native case and check
 whether its source markup is responsible before changing typography.
 Keep the explicit-width table warnings in a separate comparison.
+
+## Restoring one escaped display equation in the converted thesis
+
+The remaining 9.36 pt prose warning was a conversion artifact. The
+content was explicitly marked as display math but its escaped TeX was
+typeset as text. It protruded about 10 pt into the right margin on page
+8 in both Seminar and native Pandoc/Tectonic. A local Markdown variant
+replaces that one literal display with Pandoc's native display-math
+delimiters, preserving its TeX payload and the surrounding AST. Both
+exports stay at 22 pages and lose that warning. A synthetic equation
+reproduced the literal-text overflow and fit as native display math.
+
+Recovering all tagged displays at once and globally enabling Pandoc's
+backslash-math reader extensions both caused compilation failures in
+the converted thesis. The tested one-equation correction belongs in
+the derived input. The original source, corpus manifest, and exporter
+defaults were preserved. Typst still reports a content-type error on
+the converted thesis with either input.
+[Pandoc math reader extensions](https://pandoc.org/MANUAL.html#extension-tex_math_double_backslash)
+
+The separate 14.14 pt thesis table-cell warning and the 0.77 pt table
+alignment warning remain. The economics cell warnings reproduced with
+the same widths in native Pandoc/Tectonic. Methodology still compiles
+cleanly under Seminar, while native LaTeX reproduces its inline-code
+warning. The Methodology display variant stays clean in both logs.
+The technology report is another clean Seminar control. These cases
+give no new evidence for automatic column redistribution.
+
+Four interleaved thesis exports gave medians of 1.514 s for the
+literal version and 1.519 s with native display math. The public
+example and original lesson plan matched the previously reviewed
+word positions. The matched LaTeX export retained 21 pages and
+optimized Typst retained 23, both with six landscape pages and all
+three placements, repeated headers, and no substantial word-box
+overlap. Profile-free LaTeX remains at 23 pages and eight landscape
+pages with the short table in landscape. The Typst medians were
+1.472 s optimized and 0.766 s unoptimized, or 1.92× against the
+2.1× limit. All 38 tests passed.
+
+Retain Typst as the production default. The profile-free LaTeX
+placement gap remains visible, and the converted inputs still need
+backend-specific preparation. The recurring experiment was paused.
+If the work resumes, the next question is whether measured portrait
+fit can keep a short table in portrait while rejecting the known
+cell-overflow case.
