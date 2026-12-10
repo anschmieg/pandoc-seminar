@@ -448,3 +448,38 @@ measurements can select the responsible column and a useful transfer amount
 on structurally different tables, including one where the correct outcome
 is to keep the original widths. Compare the public example and check whether
 the results justify the cost of the probe.
+
+## Corpus smoke test and width-exchange generalization
+
+The public academic example, the original public thesis summary, and a
+static Quarto introduction exported without overfull boxes. Two further
+academic Markdown documents exported successfully with overfull warnings.
+The full thesis converted from HTML and a static Quarto methodology chapter
+both failed on math handling. The same errors reproduced with plain
+Pandoc/Tectonic. The converted thesis needs valid Markdown math delimiters;
+the methodology chapter needs its math markup and bibliography checked in
+its original Quarto project. These two conversions are currently unsuitable
+as PDF regression fixtures. No analysis code ran.
+
+A scratch width-exchange trial used identical rules on a three-column
+portrait table and a five-column landscape table. It nominated the most
+frequently height-limiting column from measured TeX rows and chose a donor
+that never set row height. That selected column 2 in portrait and column 4
+in landscape. Two fixed diagnostic transfers (22 and 44 pt) preserved all
+row markers and produced no overflow, but both tables remained two pages
+in every variant. An already-fitting one-page fixture kept its original
+widths and skipped the probe. The probes cost about one second per table
+before any candidate render.
+
+Automatic exchange remains out of the exporter. The successful local width
+transfer did not establish a general page-count benefit, and the extra
+probe cost is material. The local lesson plan still passed its three
+placement checks at 21 pages and six landscape pages with the comparison
+profile. Optimized Typst used 23 pages and the same six landscape pages.
+No exporter behavior changed, so no additional performance comparison was
+needed in this run.
+
+Next question. What causes the overfull boxes in the successfully rendered
+academic corpus cases, and can those cases be fixed with native TeX settings
+or source preparation? Keep the current width policy unless a broader
+comparison demonstrates a clear benefit.
