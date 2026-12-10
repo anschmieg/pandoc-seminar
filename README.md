@@ -67,14 +67,13 @@ Keep your own documents outside the checkout. To update a clone, run
 ## Pagination
 
 `pandoc --defaults=seminar` automatically tries to keep split content together,
-with its heading when one immediately precedes it. The default can test up
-to three table lead-ins in one layout, prioritizing moves that could free
-a whole page. In the same trial it can also try moving a short opening
-fragment of a split table onto the continuation page. If the combined
-change fails validation, it can retry a smaller change within the same
-time budget. If no trial passes, it keeps the original export. Set
-`seminar-pagination: false` to skip the pass or
-`seminar-pagination: thorough` to try more candidates.
+with its heading when one immediately precedes it. One bounded search
+batches table lead-ins, prioritizing moves that could free a whole page.
+It can also try moving a short opening fragment of a split table onto the
+continuation page in the same trial. If time remains, it can extend a
+successful batch or retry a smaller change after a rejection. It keeps
+the best layout it verified when the budget expires. Set
+`seminar-pagination: false` to skip the pass.
 
 Seminar considers measurable top-level blocks that span two adjacent pages, including
 paragraphs, tables, lists, quotations, line blocks, and code. Headings at any
@@ -99,9 +98,8 @@ page, the table and subsequent content can shift one page earlier while
 keeping the same on-page positions after the table. This applies to automatic
 landscape pages and portrait tables that start on a new page.
 
-Thorough mode considers up to 12 alternative breaks and up to 12 lead-in moves,
-checking each against the layout with any earlier accepted changes. Both modes
-reuse table widths and orientations measured in the original layout.
+The trials reuse table widths and orientations measured in the original
+layout.
 
 ## Cover and contents
 

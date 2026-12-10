@@ -412,8 +412,5 @@ $include-after$
 $endfor$
 
 $if(seminar-pagination-active)$
-$if(seminar-pagination-thorough)$
-// seminar-pagination: thorough
-$endif$
 #context [#metadata((physical: here().page(), counter: counter(page).final().first()))<seminar-pagination-pages>]
 $endif$

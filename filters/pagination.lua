@@ -121,7 +121,6 @@ function Pandoc(doc)
     return doc
   end
   doc.meta["seminar-pagination-active"] = true
-  doc.meta["seminar-pagination-thorough"] = enabled ~= nil and pandoc.utils.stringify(enabled) == "thorough"
 
   local marked, tracked, openings, claimed = {}, {}, {}, {}
   local leads, delimited = {}, {}

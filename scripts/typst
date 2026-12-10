@@ -13,8 +13,7 @@ from contextlib import ExitStack
 from pathlib import Path
 
 LOOKAHEAD = 2
-MAX_TRIALS = 12
-FAST_BUDGET = 2.0  # Multiples of the baseline export time, measured in this run.
+PAGINATION_BUDGET = 2.0  # Multiples of the baseline export time, measured in this run.
 POSITION_TOLERANCE = 0.1  # PDF points
 BLOCK_SOURCE = re.compile(
     r"^// seminar-begin (\d+)\n(.*?)^// seminar-end \1$", re.MULTILINE | re.DOTALL,
@@ -77,12 +76,6 @@ MEASURE_TABLES = ("--input", "seminar-measure-tables=true")
 
 def table_inputs(layout):
     return ["--input", "seminar-table-layout=" + json.dumps(layout.tables)] if layout.tables else []
-
-
-def probe(engine, source, options, breaks):
-    result = subprocess.run(probe_command(engine, source, options, breaks),
-                            capture_output=True, text=True, check=True)
-    return read_layout(result.stdout, result.stderr)
 
 
 def probe_command(engine, source, options, breaks):
@@ -219,30 +212,6 @@ def improves(current, trial, candidate, opening):
     return True
 
 
-def choose_breaks(engine, source, options, current=None):
-    if current is None:
-        current = probe(engine, source, options, [])
-    accepted = []
-    trials = 0
-    for candidate, opening in sorted(current.openings.items()):
-        span = current.spans.get(opening)
-        if not span or span[1] != span[0] + 1:
-            continue
-        if candidate != opening and current.page(candidate, "heading") != span[0]:
-            continue
-        if trials == MAX_TRIALS:
-            break
-        trials += 1
-        try:
-            trial = probe(engine, source, options, [*accepted, candidate])
-        except (ValueError, KeyError, TypeError, subprocess.CalledProcessError):
-            continue
-        if improves(current, trial, candidate, opening):
-            accepted.append(candidate)
-            current = trial
-    return accepted, current
-
-
 def with_table_leads(source, moves):
     """Relocate complete Pandoc output blocks without re-rendering them."""
     blocks = {int(match[1]): match[2] for match in BLOCK_SOURCE.finditer(source)}
@@ -262,10 +231,6 @@ def with_table_leads(source, moves):
         return f"#pagebreak(weak: true)\n\n{lead}\n\n{table}"
 
     return BLOCK_SOURCE.sub(replace, source)
-
-
-def keeps_table_layout(current, trial, table, leads):
-    return keeps_table_moves(current, trial, {table: leads})
 
 
 def keeps_table_moves(current, trial, moves, split_table=None):
@@ -336,42 +301,6 @@ def keeps_table_moves(current, trial, moves, split_table=None):
     )
 
 
-def choose_table_leads(engine, source, variant, options, breaks, current):
-    original = Path(source).read_text(encoding="utf-8")
-    moves = {}
-    trials = 0
-    for table, eligible in sorted(current.table_leads.items()):
-        if trials == MAX_TRIALS:
-            break
-        span = current.spans.get(table)
-        if not span or span[0] == 1:
-            continue
-        leads = sorted(eligible)
-        # Try the largest contiguous suffix on the preceding page first.
-        for offset, first in enumerate(leads):
-            if trials == MAX_TRIALS:
-                break
-            suffix = leads[offset:]
-            if any(current.span(block) != (span[0] - 1, span[0] - 1) for block in suffix):
-                continue
-            if current.page(first - 1, "heading") == span[0] - 1:
-                continue  # Keep a heading with its opening material.
-            trials += 1
-            proposed = {**moves, table: suffix}
-            variant.write_text(with_table_leads(original, proposed), encoding="utf-8")
-            try:
-                trial = probe(engine, str(variant), options, breaks)
-            except (ValueError, KeyError, TypeError, subprocess.CalledProcessError):
-                continue
-            if keeps_table_layout(current, trial, table, suffix):
-                moves = proposed
-                current = trial
-                break
-    if moves:
-        variant.write_text(with_table_leads(original, moves), encoding="utf-8")
-    return len(moves)
-
-
 def find_typst():
     wrapper = Path(__file__).resolve()
     for directory in os.get_exec_path():
@@ -425,7 +354,7 @@ def stage_pandoc_media(args, temporary):
     return [*args[:-2], staged.name, args[-1]]
 
 
-def fast_table_candidates(layout):
+def table_candidates(layout):
     page_blocks = {}
     for (block, _, _), positions in layout.positions.items():
         for page, _, _ in positions:
@@ -452,23 +381,21 @@ def fast_table_candidates(layout):
     return full_pages + partial_pages
 
 
-def fast_candidate(layout):
-    leads = fast_table_candidates(layout)
-    if leads:
-        return leads[0]
-    split_table = fast_split_table(layout, {})
+def break_candidates(layout):
+    split_table = split_table_candidate(layout, {})
     if split_table is not None:
-        return split_table, split_table
+        yield split_table, split_table
     for candidate, opening in sorted(layout.openings.items()):
+        if candidate == split_table:
+            continue
         span = layout.spans.get(opening)
         if span and span[1] == span[0] + 1 and (
             candidate == opening or layout.page(candidate, "heading") == span[0]
         ):
-            return candidate, opening
-    return None
+            yield candidate, opening
 
 
-def fast_split_table(layout, moves):
+def split_table_candidate(layout, moves):
     """Prefer a small table with only its header and first row on page one."""
     candidates = {}
     for table in layout.table_blocks - moves.keys():
@@ -515,16 +442,17 @@ def export_trial(engine, args, options, source, breaks, deadline, accept):
             inspection = start_trial(trial, probe_command(engine, str(source), options, breaks))
             export = start_trial(trial, [engine, "compile", *selection_input(breaks),
                                         *args[1:-2], str(source), str(candidate)])
-            if not accept(read_layout(*collect(inspection, deadline))):
-                return False
+            revised = read_layout(*collect(inspection, deadline))
+            if not accept(revised):
+                return None
             _, stderr = collect(export, deadline)
             if "converge" in stderr.lower():
-                return False
+                return None
             candidate.replace(output)
-            return True
+            return revised
 
 
-def compile_fast(engine, args, source_text, options):
+def compile_paginated(engine, args, source_text, options):
     source = Path(args[-2])
     command = [engine, *args]
     with ExitStack() as temporary:
@@ -535,48 +463,61 @@ def compile_fast(engine, args, source_text, options):
         code = subprocess.call(command)
         if code:
             return code
-        deadline = started + FAST_BUDGET * (time.monotonic() - started)
+        deadline = started + PAGINATION_BUDGET * (time.monotonic() - started)
         try:
             current = read_layout(*collect(baseline, deadline))
-            choice = fast_candidate(current)
-            if choice is None:
-                return code
-            first, second = choice
+            candidates = table_candidates(current)
             measurements = table_inputs(current)
             trial_args = [args[0], *measurements, *args[1:]]
             query_options = [*options, *measurements]
-            if not isinstance(second, list):
-                if export_trial(engine, trial_args, query_options, source, [first], deadline,
-                                lambda revised: improves(current, revised, first, second)):
-                    print("Seminar pagination improved 1 page break(s).", file=sys.stderr)
+            if not candidates:
+                for candidate, opening in break_candidates(current):
+                    trial_started = time.monotonic()
+                    if export_trial(engine, trial_args, query_options, source, [candidate], deadline,
+                                    lambda revised: improves(current, revised, candidate, opening)):
+                        print("Seminar pagination improved 1 page break(s).", file=sys.stderr)
+                        break
+                    if time.monotonic() - trial_started >= deadline - time.monotonic():
+                        break
                 return code
 
-            moves = dict(fast_table_candidates(current)[:3])
-            split_table = fast_split_table(current, moves)
-            plans = [(moves, split_table)]
-            if split_table is not None:
-                plans.append((moves, None))
-            elif len(moves) > 1:
-                plans.append(({first: second}, None))
+            moves = dict(candidates[:3])
+            split_table = split_table_candidate(current, moves)
+            proposed_moves, proposed_split = moves, split_table
+            best_pages = current.pages
             variant = temporary.enter_context(tempfile.NamedTemporaryFile(suffix=".typ", dir=source.parent))
-            for proposed_moves, proposed_split in plans:
+            for attempt in range(2):
                 trial_started = time.monotonic()
                 Path(variant.name).write_text(with_table_leads(source_text, proposed_moves), encoding="utf-8")
                 breaks = [proposed_split] if proposed_split is not None else []
                 try:
                     accepted = export_trial(
                         engine, trial_args, query_options, Path(variant.name), breaks, deadline,
-                        lambda revised: keeps_table_moves(current, revised, proposed_moves, proposed_split),
+                        lambda revised: revised.pages <= best_pages
+                        and keeps_table_moves(current, revised, proposed_moves, proposed_split),
                     )
                 except (ValueError, KeyError, TypeError, subprocess.CalledProcessError):
-                    accepted = False
+                    accepted = None
                 if accepted:
+                    best_pages = accepted.pages
                     print(f"Seminar pagination moved lead-ins onto {len(proposed_moves)} table page(s).", file=sys.stderr)
                     if proposed_split is not None:
                         print("Seminar pagination kept a split table together.", file=sys.stderr)
+                if attempt:
                     break
                 # Retry only when another trial of similar duration fits.
                 if time.monotonic() - trial_started >= deadline - time.monotonic():
+                    break
+                if accepted and len(candidates) > len(moves):
+                    extra = dict(candidates)
+                    if proposed_split in extra:
+                        break
+                    proposed_moves = extra
+                elif not accepted and proposed_split is not None:
+                    proposed_split = None
+                elif not accepted and len(proposed_moves) > 1:
+                    proposed_moves = dict(candidates[:1])
+                else:
                     break
         except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
             pass  # The baseline PDF is already available.
@@ -592,42 +533,14 @@ def compile_pdf(engine, args):
         if "<seminar-pagination-pages>" not in source_text:
             return subprocess.call(command)
         options = eval_options(args[1:-2])
-        if "// seminar-pagination: thorough" not in source_text:
-            if args[-1] == "-" or any(
-                option.partition("=")[0] in {"--deps", "--timings", "--format", "-f"}
-                for option in args[1:-2]
-            ):
-                return subprocess.call(command)
-            return compile_fast(engine, args, source_text, options)
-        layout = probe(engine, source, [*options, *MEASURE_TABLES], [])
-        measurements = table_inputs(layout)
-        options = [*options, *measurements]
-        breaks, layout = choose_breaks(engine, source, options, layout)
-        if layout.table_leads:
-            # Keep the temporary source beside Pandoc's file so Typst resolves
-            # relative resources and imports from the same directory.
-            with tempfile.NamedTemporaryFile(suffix=".typ", dir=Path(source).parent) as file:
-                variant = Path(file.name)
-                moved = choose_table_leads(engine, source, variant, options, breaks, layout)
-                if moved:
-                    print(
-                        f"Seminar pagination improved {len(breaks)} page break(s) "
-                        f"and moved lead-ins onto {moved} table page(s).",
-                        file=sys.stderr,
-                    )
-                    return subprocess.call([
-                        engine, "compile", *selection_input(breaks), *measurements, *args[1:-2],
-                        str(variant), args[-1],
-                    ])
-    except subprocess.CalledProcessError as error:
-        print(f"Seminar pagination unavailable; using the original layout.\n{error.stderr.rstrip()}", file=sys.stderr)
-    except (OSError, StopIteration, ValueError, KeyError, TypeError) as error:
-        print(f"Seminar pagination unavailable; using the original layout: {error}", file=sys.stderr)
-    else:
-        if breaks:
-            print(f"Seminar pagination improved {len(breaks)} page break(s).", file=sys.stderr)
-            return subprocess.call([engine, "compile", *selection_input(breaks), *measurements, *args[1:]])
-    return subprocess.call(command)
+        if args[-1] == "-" or any(
+            option.partition("=")[0] in {"--deps", "--timings", "--format", "-f"}
+            for option in args[1:-2]
+        ):
+            return subprocess.call(command)
+    except (StopIteration, ValueError):
+        return subprocess.call(command)
+    return compile_paginated(engine, args, source_text, options)
 
 
 if __name__ == "__main__":

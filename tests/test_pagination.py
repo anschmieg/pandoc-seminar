@@ -1,10 +1,12 @@
 """Regression cases for deciding whether to keep a proposed page break."""
 
+import io
 import runpy
 import shutil
 import subprocess
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -12,11 +14,9 @@ REPO = Path(__file__).resolve().parents[1]
 engine = runpy.run_path(str(REPO / "scripts" / "typst"))
 Layout = engine["Layout"]
 improves = engine["improves"]
-choose_breaks = engine["choose_breaks"]
-keeps_table_layout = engine["keeps_table_layout"]
 keeps_table_moves = engine["keeps_table_moves"]
-fast_candidate = engine["fast_candidate"]
-compile_fast = engine["compile_fast"]
+table_candidates = engine["table_candidates"]
+compile_paginated = engine["compile_paginated"]
 
 
 def layout(anchors, pages=8, opening=3, candidate=2, groups=None):
@@ -69,23 +69,22 @@ IMPROVED = [
 
 
 class PaginationTests(unittest.TestCase):
-    def test_fast_pass_retries_lead_ins_when_the_extra_break_is_rejected(self):
+    def test_pagination_retries_lead_ins_when_the_extra_break_is_rejected(self):
         baseline = layout(BASE)
-        export = Mock(side_effect=[False, True])
+        export = Mock(side_effect=[None, baseline])
         with tempfile.TemporaryDirectory() as directory:
             source = str(Path(directory) / "input.typ")
             output = str(Path(directory) / "output.pdf")
-            with patch.dict(compile_fast.__globals__, {
+            with patch.dict(compile_paginated.__globals__, {
                 "start_trial": Mock(),
                 "collect": Mock(return_value=("", "")),
                 "read_layout": Mock(return_value=baseline),
-                "fast_candidate": Mock(return_value=(5, [4])),
-                "fast_table_candidates": Mock(return_value=[(5, [4])]),
-                "fast_split_table": Mock(return_value=7),
+                "table_candidates": Mock(return_value=[(5, [4])]),
+                "split_table_candidate": Mock(return_value=7),
                 "export_trial": export,
                 "time": Mock(monotonic=Mock(side_effect=[0, 1, 1, 1.1, 1.1, 1.1])),
             }), patch.object(subprocess, "call", return_value=0):
-                self.assertEqual(compile_fast("typst", ["compile", source, output], "", []), 0)
+                self.assertEqual(compile_paginated("typst", ["compile", source, output], "", []), 0)
         self.assertEqual([call.args[4] for call in export.call_args_list], [[7], []])
 
     def test_batch_keeps_split_table_together_after_an_earlier_page_is_removed(self):
@@ -127,7 +126,7 @@ class PaginationTests(unittest.TestCase):
         shifted = [*moved[:-1], (6, 0, "heading", 4, 90)]
         self.assertFalse(keeps_table_moves(original, layout(shifted, pages=4), {2: [1], 5: [4]}))
 
-    def test_fast_pass_prioritizes_a_lead_in_that_could_free_a_page(self):
+    def test_pagination_prioritizes_a_lead_in_that_could_free_a_page(self):
         baseline = layout([
             (1, 0, "heading", 1, 72),
             (2, 0, "heading", 1, 150),
@@ -136,7 +135,7 @@ class PaginationTests(unittest.TestCase):
             (5, 1, "start", 4, 72), (5, 1, "end", 4, 110),
         ])
         baseline.table_leads = {3: {2}, 5: {4}}
-        self.assertEqual(fast_candidate(baseline), (5, [4]))
+        self.assertEqual(table_candidates(baseline)[0], (5, [4]))
 
     def test_table_lead_can_remove_a_page_without_reflowing_the_suffix(self):
         anchors = [
@@ -154,10 +153,10 @@ class PaginationTests(unittest.TestCase):
             (4, 0, "heading", 5, 72),
         ]
         original = layout(anchors, pages=6)
-        self.assertTrue(keeps_table_layout(original, layout(moved, pages=5), 3, [2]))
-        self.assertFalse(keeps_table_layout(original, layout(moved, pages=6), 3, [2]))
+        self.assertTrue(keeps_table_moves(original, layout(moved, pages=5), {3: [2]}))
+        self.assertFalse(keeps_table_moves(original, layout(moved, pages=6), {3: [2]}))
         shifted = [*moved[:-1], (4, 0, "heading", 5, 90)]
-        self.assertFalse(keeps_table_layout(original, layout(shifted, pages=5), 3, [2]))
+        self.assertFalse(keeps_table_moves(original, layout(shifted, pages=5), {3: [2]}))
 
     def test_accepts_rejoining_at_table(self):
         self.assertTrue(improves(layout(BASE), layout(IMPROVED), 2, 3))
@@ -210,15 +209,6 @@ class PaginationTests(unittest.TestCase):
         shifted = [*IMPROVED[:-1], (9, 0, "heading", 8, 90)]
         self.assertFalse(improves(layout(BASE), layout(shifted), 2, 3))
 
-    def test_compares_multiple_trials_with_the_accepted_breaks(self):
-        baseline, first, combined = layout(BASE), layout(IMPROVED), layout(IMPROVED, pages=9)
-        for document in (baseline, first, combined):
-            document.openings[6] = 7
-        probe = Mock(side_effect=[baseline, first, combined])
-        with patch.dict(choose_breaks.__globals__, {"probe": probe}):
-            self.assertEqual(choose_breaks("typst", "test.typ", []), ([2], first))
-        self.assertEqual([call.args[-1] for call in probe.call_args_list], [[], [2], [2, 6]])
-
     @unittest.skipUnless(shutil.which("pandoc"), "Pandoc is required to exercise the Lua filter")
     def test_cell_end_anchor_stays_before_explicit_trailing_break(self):
         result = subprocess.run(
@@ -270,19 +260,29 @@ This paragraph should not move.
                     pdf = doc.with_suffix(".pdf")
                     separator = "```{=typst}\n#pagebreak()\n```" if dedicated else ""
                     doc.write_text(source.format(separator=separator), encoding="utf-8")
-                    result = subprocess.run(
+                    typst_source = doc.with_suffix(".typ")
+                    subprocess.run(
                         ["pandoc", f"--data-dir={REPO}", "--defaults=seminar",
-                         "-M", "seminar-pagination=thorough", "--toc", str(doc), "-o", str(pdf)],
+                         "--toc", str(doc), "-o", str(typst_source)],
                         capture_output=True, text=True, check=True,
                     )
+                    # Exercise the normal search without testing the host's scheduling.
+                    log = io.StringIO()
+                    with patch.dict(compile_paginated.__globals__, {"PAGINATION_BUDGET": 20}), redirect_stderr(log):
+                        code = compile_paginated(
+                            "typst", ["compile", str(typst_source), str(pdf)],
+                            typst_source.read_text(encoding="utf-8"), [],
+                        )
+                    self.assertEqual(code, 0)
+                    diagnostic = log.getvalue()
                     pages = subprocess.check_output(["pdftotext", "-layout", str(pdf), "-"], text=True).split("\f")
                     if dedicated:
-                        self.assertIn("moved lead-ins onto 1 table page(s)", result.stderr)
+                        self.assertIn("moved lead-ins onto 1 table page(s)", diagnostic)
                         self.assertNotIn("Table Section", pages[1])
                         for item in ("Table Section", "Summary", "A short introduction.", "Category"):
                             self.assertIn(item, pages[2])
                         self.assertIn("This paragraph should not move.", pages[3])
                     else:
-                        self.assertNotIn("moved lead-ins", result.stderr)
+                        self.assertNotIn("moved lead-ins", diagnostic)
                         self.assertIn("Table Section", pages[1])
                         self.assertIn("This paragraph should not move.", pages[2])
