@@ -199,7 +199,7 @@ This paragraph should not move.
                     separator = "```{=typst}\n#pagebreak()\n```" if dedicated else ""
                     doc.write_text(source.format(separator=separator), encoding="utf-8")
                     result = subprocess.run(
-                        [str(REPO / "scripts" / "seminar-paginate"), "--toc", str(doc), "-o", str(pdf)],
+                        ["pandoc", f"--data-dir={REPO}", "--defaults=seminar", "--toc", str(doc), "-o", str(pdf)],
                         capture_output=True, text=True, check=True,
                     )
                     pages = subprocess.check_output(["pdftotext", "-layout", str(pdf), "-"], text=True).split("\f")

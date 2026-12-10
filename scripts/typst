@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from contextlib import ExitStack
 from pathlib import Path
 
 LOOKAHEAD = 2
@@ -314,6 +315,44 @@ def main(args):
     command = [engine, *args]
     if len(args) < 3 or args[0] != "compile" or args[-2] == "-":
         return subprocess.call(command)
+    with ExitStack() as temporary:
+        args = stage_pandoc_media(args, temporary)
+        return compile_pdf(engine, args)
+
+
+def stage_pandoc_media(args, temporary):
+    source = Path(args[-2])
+    contents = source.read_text(encoding="utf-8")
+    # With a path to the engine, Pandoc extracts Markdown images into the
+    # system temp directory. Typst needs those files inside its project root.
+    system_temp = Path(tempfile.gettempdir())
+    prefixes = {
+        re.escape(json.dumps(directory.as_posix(), ensure_ascii=False)[1:-1].rstrip("/"))
+        for directory in (system_temp, system_temp.resolve())
+    }
+    image_path = re.compile(r'(?<=image\(")(?:' + "|".join(sorted(prefixes)) + r')/media-[0-9a-f]{16}/')
+    matches = set(image_path.findall(contents))
+    if not matches:
+        return args
+    media = Path(temporary.enter_context(tempfile.TemporaryDirectory(
+        prefix="seminar-media-", dir=source.parent,
+    )))
+    for prefix in sorted(matches):
+        directory = Path(json.loads('"' + prefix + '"'))
+        if not directory.is_dir():
+            continue
+        shutil.copytree(directory, media / directory.name)
+        contents = contents.replace('image("' + prefix, f'image("{media.name}/{directory.name}/')
+    staged = temporary.enter_context(tempfile.NamedTemporaryFile(
+        mode="w", encoding="utf-8", suffix=".typ", dir=source.parent,
+    ))
+    staged.write(contents)
+    staged.flush()
+    return [*args[:-2], staged.name, args[-1]]
+
+
+def compile_pdf(engine, args):
+    command = [engine, *args]
     source = args[-2]
     try:
         # Pandoc puts the input and output after its PDF engine options.

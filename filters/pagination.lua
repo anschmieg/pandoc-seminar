@@ -116,9 +116,11 @@ local function table_leads(blocks, index)
 end
 
 function Pandoc(doc)
-  if FORMAT ~= "typst" or doc.meta["seminar-pagination"] ~= true then
+  local enabled = doc.meta["seminar-pagination"]
+  if FORMAT ~= "typst" or (enabled ~= nil and pandoc.utils.stringify(enabled) == "false") then
     return doc
   end
+  doc.meta["seminar-pagination-active"] = true
 
   local marked, tracked, openings, claimed = {}, {}, {}, {}
   local leads, delimited = {}, {}

@@ -1,5 +1,5 @@
 to: typst
-pdf-engine: typst
+pdf-engine: ${.}/../scripts/typst
 template: ${.}/../templates/seminar.typst
 filters:
   - ${.}/../filters/optional-citation-files.lua

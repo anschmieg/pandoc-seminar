@@ -2,9 +2,4 @@
 set -eu
 
 checkout=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
-# Pandoc uses a different image extraction path for an absolute engine name.
-# Keep the engine name "typst" and resolve the wrapper via PATH instead.
-PATH="$checkout/scripts:$PATH"
-export PATH
-exec pandoc --defaults="$checkout/defaults/seminar.yaml" --pdf-engine=typst \
-  --metadata seminar-pagination=true "$@"
+exec pandoc --defaults="$checkout/defaults/seminar.yaml" "$@"

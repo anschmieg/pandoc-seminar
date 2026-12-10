@@ -4,7 +4,8 @@ Seminar is a Pandoc template for academic papers. It uses Typst to produce
 A4 PDFs from Markdown, with optional covers, contents, and lists of figures
 and tables.
 
-Install Pandoc 3 and the Typst CLI. From the repository root, render the example:
+Install Pandoc 3, Python 3, and Typst 0.15 or newer. From the repository root,
+render the example:
 
 ```sh
 cd examples
@@ -63,19 +64,11 @@ pandoc --data-dir="/path/to/pandoc-seminar" --pdf-engine=typst --template=semina
 Keep your own documents outside the checkout. To update a clone, run
 `git pull --ff-only` from its root.
 
-## Optional pagination pass
+## Pagination
 
-Run `scripts/seminar-paginate` from your document directory when you want
-Seminar to try keeping split content together, with its heading when one
-immediately precedes it. It uses the Seminar defaults, accepts normal Pandoc
-arguments, and requires Python 3 and Typst 0.15 or newer.
-
-```sh
-/path/to/pandoc-seminar/scripts/seminar-paginate paper.md -o paper.pdf
-```
-
-With the chezmoi checkout, the command is
-`"$HOME/.pandoc/templates/seminar/scripts/seminar-paginate"`.
+`pandoc --defaults=seminar` automatically tries to keep split content together,
+with its heading when one immediately precedes it. Set
+`seminar-pagination: false` in the Markdown frontmatter to skip the pass.
 
 Seminar considers measurable top-level blocks that span two adjacent pages, including
 paragraphs, tables, lists, quotations, line blocks, and code. Headings at any
@@ -102,7 +95,7 @@ landscape pages and portrait tables that start on a new page.
 
 The pass considers up to 12 alternative breaks, working forward and checking
 each against the layout with any earlier accepted breaks. Typst exports one
-PDF after the trials. The standard `seminar` defaults run without this pass.
+PDF after the trials.
 
 ## Cover and contents
 
