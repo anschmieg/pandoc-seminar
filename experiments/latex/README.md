@@ -411,3 +411,32 @@ This test leaves the exporter unchanged. A useful follow-up would be to
 inspect which rows set the page breaks at the measured widths, and test
 a small number of TeX-measured width exchanges against those rows. The
 full sweep is a diagnostic rather than a candidate for routine export.
+
+## Height-guided width exchange
+
+Measured the eight body rows of the four-page sequence using TeX boxes at
+the fitted widths. The fifth column, which holds teacher prompts, set the
+height of seven rows, including a tie. The fourth column did not set the
+height of any row. Transferring 20 pt from the fourth column to the fifth
+reduced the combined measured height of the first three rows from 434 pt
+to 355 pt, before header and row-rule spacing. The donor stayed above its
+previously measured minimum width.
+
+The 20, 30 and 40 pt transfers all reduced the sequence from four pages
+to three, with no overfull boxes. The smallest tested transfer preserved
+both duration breaks and all three placement checks. The output had
+21 pages, six landscape pages and repeated headers. That matches the page
+count and orientation of the manual LaTeX control. Optimized Typst used
+23 pages with the same six landscape pages.
+
+Across four interleaved direct TeX builds, the 20 pt variant took a median
+1.100 s. The measured-width starting point and manual profile both took
+1.105 s. These times exclude Pandoc and the separate probes. End-to-end
+Typst medians were 1.530 s with optimization and 0.800 s without, for
+1.91× overhead within the 2.1× limit.
+
+The exporter still uses its existing defaults. This experiment measured
+one table and used its known overflow bounds. Before automating the
+exchange, test whether the same measurement and selection rule works on
+other tables with different bottleneck columns and can justify the cost
+of the probe.
